@@ -49,4 +49,3 @@ create policy proof_read on storage.objects for select using (bucket_id='proofs'
 
 -- after creating her user under Authentication > Users:
 -- insert into admins select id from auth.users where email='HER_EMAIL';
--- trigger deploy
