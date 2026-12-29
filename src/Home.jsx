@@ -1,9 +1,10 @@
-import {useLayoutEffect} from 'react'
+import {useLayoutEffect,useState} from 'react'
 import {SERVICES,PHONE,ADDRESS,naira,duration} from './data.js'
 const img=n=>`/img/${n}.jpg`
 const Book=({children='Book your slot'})=><a className="btn" href="#book">{children}</a>
 const tel=`tel:${PHONE.replace(/ /g,'')}`
 export default function Home(){
+  const [look,setLook]=useState(null)
   useLayoutEffect(()=>{
     if(!window.IntersectionObserver||matchMedia('(prefers-reduced-motion: reduce)').matches)return
     const io=new IntersectionObserver(entries=>entries.filter(e=>e.isIntersecting).forEach((e,i)=>{
@@ -36,8 +37,12 @@ export default function Home(){
     </div></section>
     <section className="dark" id="work"><div className="wrap wide">
       <h2>Fresh off <em>the table</em></h2>
-      <div className="gallery">{[1,2,3,4,5,6,7].map(i=><img key={i} loading="lazy" src={img('w'+i)} alt="Recent nail work"/>)}</div>
+      <div className="gallery">{[1,2,3,4,5,6,7].map(i=><img key={i} loading="lazy" src={img('w'+i)} alt={`Nail set ${i}, tap to view`} tabIndex="0" onClick={()=>setLook('w'+i)} onKeyDown={e=>e.key==='Enter'&&setLook('w'+i)}/>)}</div>
     </div></section>
+    {look&&<dialog className="look" ref={d=>d&&!d.open&&d.showModal()} onClose={()=>setLook(null)}>
+      <img src={img(look)} alt="Selected nail set"/>
+      <div className="row"><a className="btn" href="#book" onClick={()=>sessionStorage.setItem('look',look)}>Book this look</a><button className="link" onClick={()=>setLook(null)}>Close</button></div>
+    </dialog>}
     <section className="pink" id="before"><div className="wrap split">
       <div><h2>Before<br/>you book</h2><Book/></div>
       <div className="rules">
@@ -50,7 +55,7 @@ export default function Home(){
       <img className="wall" loading="lazy" src={img('wall')} alt="The green wall at Tiny Nails"/>
       <div><h2>Find the<br/>green wall</h2><p>{ADDRESS}</p>
         <dl>{[['Monday','9am to 6pm'],['Tuesday to Friday','9am to 5pm'],['Saturday','8am to 5pm'],['Sunday','Closed']].map(([d,h])=><div key={d}><dt>{d}</dt><dd>{h}</dd></div>)}</dl>
-        <div className="row"><a className="btn green" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent('Tiny Nails, '+ADDRESS)}>Get directions</a><a className="btn ghost" href={tel}>Call {PHONE}</a></div>
+        <div className="row"><a className="btn green" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent('Our Lady’s High School, Effurun')+'&destination_place_id=ChIJFTttZZutQRARPWnMoYbeqLc'}>Get directions</a><a className="btn ghost" href={tel}>Call {PHONE}</a></div>
       </div>
     </div></section>
     <footer className="dark"><div className="wrap wide">
