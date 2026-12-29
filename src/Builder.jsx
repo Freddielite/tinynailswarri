@@ -35,16 +35,25 @@ export default function Builder({S,setS}){
   const put=k=>v=>setS({...S,[k]:v})
   // on a photo, nails can be dragged, turned and resized
   const nudge=(f,only=S.target)=>setPhoto(p=>({...p,places:p.places.map((q,i)=>only<0||only===i?f(q):q)}))
+  const back=()=>setPhoto(p=>({...p,places:p.start}))
+  // the nail under a finger, or the closest one within easy reach of it
+  const hit=(X,Y)=>{let best=null,far=30;svg.current.querySelectorAll('.nail').forEach((g,i)=>{const r=g.querySelector('.ring').getBoundingClientRect(),d=Math.hypot(Math.max(r.left-X,0,X-r.right),Math.max(r.top-Y,0,Y-r.bottom))+Math.hypot(X-(r.left+r.right)/2,Y-(r.top+r.bottom)/2)*.02;if(d<far){far=d;best=i}});return best}
+  useEffect(()=>{
+    // stop the page scrolling away with a nail; touches elsewhere on the photo still scroll
+    if(!photo)return
+    const el=svg.current,f=e=>{if(e.touches.length===1&&hit(e.touches[0].clientX,e.touches[0].clientY)!==null)e.preventDefault()}
+    el.addEventListener('touchstart',f,{passive:false});return()=>el.removeEventListener('touchstart',f)
+  },[!!photo])
   const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current.getScreenCTM().inverse())
-  const down=e=>{const g=photo&&e.target.closest('.nail');if(!g)return;e.preventDefault();svg.current.setPointerCapture(e.pointerId);const p=point(e);drag.current={i:+g.dataset.i,x:p.x,y:p.y,far:0}}
-  const move=e=>{const d=drag.current;if(!d)return;const p=point(e),dx=p.x-d.x,dy=p.y-d.y;d.x=p.x;d.y=p.y;d.far+=Math.hypot(dx,dy);nudge(q=>({...q,x:q.x+dx,y:q.y+dy}),d.i)}
+  const down=e=>{const i=photo?hit(e.clientX,e.clientY):null;if(i===null)return;e.preventDefault();svg.current.setPointerCapture(e.pointerId);const p=point(e);drag.current={i,x:p.x,y:p.y,far:0}}
+  const move=e=>{const d=drag.current;if(!d)return;const p=point(e),dx=p.x-d.x,dy=p.y-d.y;d.x=p.x;d.y=p.y;d.far+=Math.hypot(dx,dy);setNote('');nudge(q=>({...q,x:Math.max(30,Math.min(510,q.x+dx)),y:Math.max(24,Math.min(580,q.y+dy))}),d.i)}
   const up=()=>{const d=drag.current;drag.current=null;if(d&&(d.far<5||S.target!==d.i))setS({...S,target:d.far<5&&S.target===d.i?-1:d.i})}
   const choose=async e=>{
     const f=e.target.files[0];e.target.value='';if(!f)return
     setBusy(true)
     try{
-      const p=await readPhoto(f,WIDTHS);setPhoto({src:p.src,places:p.places||PLACES});setAsk(false);setS({...S,target:-1})
-      setNote(p.places?'Drag any nail to move it.':p.failed==='load'?'We could not load the nail finder. Drag each nail onto your fingers.':'We could not find your hand. Drag each nail onto your fingers, or try a photo that shows your wrist.')
+      const p=await readPhoto(f,WIDTHS);setPhoto({src:p.src,places:p.places||PLACES,start:p.places||PLACES});setAsk(false);setS({...S,target:-1})
+      setNote(p.places?'Not quite right? Drag a nail to move it.':p.failed==='load'?'We could not load the nail finder. Drag each nail onto your fingers.':'We could not find your hand. Drag each nail onto your fingers, or try a photo that shows your wrist.')
     }catch{setNote('That photo could not be opened. Try a JPG or PNG.');setAsk(false)}
     setBusy(false)
   }
@@ -61,12 +70,12 @@ export default function Builder({S,setS}){
   return <div className="lab">
     <div className="stage">
       <div className="who"><span role="status">{S.target<0?'All nails':`${NAMES[S.target]} only`}</span>{S.target>=0&&<button onClick={()=>setS({...S,target:-1})}>Back to all</button>}</div>
-      <div className="frame"><svg id="hand" className={photo?'mine':''} ref={svg} viewBox="20 4 500 594" preserveAspectRatio={photo?'xMidYMid slice':'xMidYMax meet'} role="group" aria-label="Your nail set on a hand" onClick={photo?undefined:pick} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null}}
+      <div className="frame"><svg id="hand" className={photo?'mine':''} ref={svg} viewBox="20 4 500 594" preserveAspectRatio={photo?'xMidYMid meet':'xMidYMax meet'} role="group" aria-label="Your nail set on a hand" onClick={photo?undefined:pick} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null}}
         onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
       <div className="tools">{photo?<>
         <button aria-label="Smaller nails" onClick={()=>nudge(q=>({...q,k:q.k*.94}))}>−</button><button aria-label="Bigger nails" onClick={()=>nudge(q=>({...q,k:q.k*1.06}))}>+</button>
-        {S.target>=0&&<><button aria-label="Turn left" onClick={()=>nudge(q=>({...q,a:q.a-4}))}>↺</button><button aria-label="Turn right" onClick={()=>nudge(q=>({...q,a:q.a+4}))}>↻</button></>}
-        <button className="wide" onClick={()=>{setPhoto(null);setNote('')}}>Use the model</button></>:<button className="wide main" onClick={()=>setAsk(true)}>Try it on my hand</button>}</div></div>
+        <><button aria-label="Turn left" onClick={()=>nudge(q=>({...q,a:q.a-4}))}>↺</button><button aria-label="Turn right" onClick={()=>nudge(q=>({...q,a:q.a+4}))}>↻</button></>
+        <button className="wide" onClick={back}>Reset</button><button className="wide" onClick={()=>{setPhoto(null);setNote('')}}>Use model</button>{S.target>=0&&<button className="wide" onClick={()=>setS({...S,target:-1})}>Select all</button>}</>:<button className="wide main" onClick={()=>setAsk(true)}>Try it on my hand</button>}</div></div>
       {note&&<p className="tip" role="status">{note}</p>}
     </div>
     <div>

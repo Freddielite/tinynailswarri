@@ -64,7 +64,7 @@ fieldset{border:0;padding:0;margin:0 0 24px}legend{font-weight:600;padding:0;mar
 .sum{border-top:1.5px solid var(--ink);padding-top:20px}
 .sum h3{font-size:clamp(28px,2.6vw,38px);line-height:1.08}.sum p{margin:10px 0 18px}
 @media(max-width:820px){.lab{grid-template-columns:minmax(0,1fr);gap:0}
-.two{grid-template-columns:minmax(0,1fr)}.stage{top:0;z-index:3;background:var(--mint);margin-inline:-20px;padding:8px 20px 12px;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 20%,transparent);margin-bottom:22px}.frame>svg{height:46svh;border-radius:28px}.tools{bottom:22px}.tip{margin-bottom:0}.who{left:34px;top:18px;font-size:15px}.shape button{flex-basis:58px;font-size:14px}}
+.two{grid-template-columns:minmax(0,1fr)}.stage{top:0;z-index:3;background:var(--mint);margin-inline:-20px;padding:8px 20px 12px;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 20%,transparent);margin-bottom:22px}.frame>svg{height:46svh;border-radius:28px}.tools{bottom:22px}.tip{margin-bottom:0}.who{left:34px;top:18px;font-size:15px}.shape{flex-wrap:nowrap;gap:6px}.shape button{flex:1 1 0;padding-inline:2px;font-size:clamp(12.5px,3.5vw,14px)}}
 
 #work{background:var(--deep);color:var(--blush);padding:clamp(120px,13vw,190px) 0 clamp(60px,7vw,110px)}
 .lh{display:flex;justify-content:space-between;align-items:end;gap:24px}.arr{display:flex;gap:10px}
@@ -114,12 +114,12 @@ footer{background:var(--deep);color:var(--blush);padding:56px 0 110px}footer .lo
 .bar{position:fixed;inset:auto 0 0;z-index:9;display:grid;grid-template-columns:1fr 1.4fr;gap:10px;padding:10px 16px 14px;background:var(--deep);transform:translateY(110%);transition:transform .35s var(--ease)}.bar.up{transform:none}.bar .btn{min-height:50px;padding:0 12px}.bar .wa{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff9}}
 
 .frame{position:relative}.tools{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none}.tools button{pointer-events:auto;min-width:48px;min-height:48px;border:0;border-radius:99px;background:#fff;color:var(--ink);font-weight:600;font-size:19px;box-shadow:0 3px 14px #0003}.tools .wide{font-size:16px;padding:0 22px}.tools .main{background:var(--ink);color:#fff}
-.frame>svg.mine .nail{cursor:grab;touch-action:none}.tip{background:var(--deep);color:var(--blush);border-radius:14px;padding:10px 16px;margin-top:10px;font-size:15px}
+.frame>svg.mine{width:auto;max-width:100%;margin-inline:auto;aspect-ratio:500/594;border-radius:28px;background:none}.frame:has(.mine) .tools{position:static;margin-top:12px}.mine .nail{cursor:grab}.tip{background:var(--deep);color:var(--blush);border-radius:14px;padding:10px 16px;margin-top:10px;font-size:15px}
 .cost{margin:12px 0 18px}.sum .tot{font:500 clamp(34px,3.4vw,46px)/1 'Bodoni Moda',serif;margin:0 0 8px}.tot span{font:500 17px Figtree,sans-serif}.sum .cost p:last-child{margin:0}
 .pop{margin:auto;border:0;border-radius:26px;padding:0;width:min(460px,100% - 28px);max-height:94dvh;background:var(--blush);color:var(--ink)}.pop::backdrop{background:#11231dcc}.pop[open]{animation:coat .4s var(--ease)}.pop>div{padding:28px;display:grid;gap:14px;justify-items:start}.pop h3{font-size:36px;line-height:1.05}.pop .card{width:100%;max-height:56dvh;object-fit:contain;border-radius:14px}
 .payon p{margin:12px 0 0}.payon h4{border-top:1.5px solid #e8c3bb;padding-top:22px}.paid{grid-template-columns:minmax(0,760px)!important}.paid p{font-size:19px;margin-bottom:12px}
 [hidden]{display:none!important}
-.stage:has(.mine) .who span,.stage:has(.mine) .who button{background:#fff;border-radius:99px;padding:8px 16px;min-height:0;border:0}.stage:has(.mine) .who{left:14px;top:22px}
+.stage:has(.mine) .who{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 /* booking */
 .booking{min-height:100vh;padding-bottom:72px}
 .booking .top{background:var(--red);color:var(--blush)}.booking .top .nav{justify-content:space-between;padding-block:14px}.booking .logo{width:104px}

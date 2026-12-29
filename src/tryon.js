@@ -1,7 +1,7 @@
 // Finds the fingernails in a client's photo. Everything happens on their own device.
 const BOX={w:500,h:594,x:20,y:4}                    // the builder's drawing area
 const FINGERS=[[4,3],[8,7],[12,11],[16,15],[20,19]]  // tip and last joint, thumb to little finger
-const REF=[81,64.5,66,60,48],WIDTH=[.64,.72,.7,.72,.76],BACK=[.27,.35,.34,.33,.27]
+const REF=[81,64.5,66,60,48]
 let loading,answer
 function finder(){
   return loading||=new Promise((ok,no)=>{
@@ -36,38 +36,51 @@ async function landmarks(img,tries=TRIES,found=[]){
   return tries===TRIES?landmarks(img,TURNED):null
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-// The finder is only roughly right about fingertips, so follow each finger's edges in the photo itself.
+// The finder is only roughly right about fingertips. So learn which colours are skin and which are
+// background in this very photo, then slide a finger shape along each finger until it fits best.
+const LONG=[1.6,1.57,1.62,1.68,1.7]   // last joint to fingertip, in finger widths
+const SHARE=[.6,.67,.66,.67,.69]      // finger width against the finder's fingertip length
 function trace(img,lm){
-  const k=260/dist(lm[0],lm[9]),[c,x]=canvas(img.width*k,img.height*k);x.filter='blur(1.2px)';x.drawImage(img,0,0,c.width,c.height)
-  const W=c.width,H=c.height,px=x.getImageData(0,0,W,H).data,P=lm.map(p=>[p[0]*k,p[1]*k])
-  // compare colour more than brightness, since light falls unevenly over a hand
-  const at=(X,Y)=>{X=Math.round(X);Y=Math.round(Y);if(X<0||Y<0||X>=W||Y>=H)return null;const i=(Y*W+X)*4,l=(px[i]+px[i+1]+px[i+2])/3;return[(px[i]-l)/(l+25)*150,(px[i+1]-l)/(l+25)*150,(px[i+2]-l)/(l+25)*150,Math.log(l+12)*26]}
-  const off=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2],a[3]-b[3])
-  // skin from the back of the hand, to tell when a fingertip guess has landed beside its finger
-  let palm=[];for(const [a,b] of [[0,5],[0,9],[0,13],[0,17],[5,9],[9,13],[13,17],[5,17]])for(let q=.25;q<.95;q+=.1){const s=at(P[a][0]+(P[b][0]-P[a][0])*q,P[a][1]+(P[b][1]-P[a][1])*q);if(s)palm.push(s)}
-  if(palm.length){const m=[0,1,2,3].map(i=>median(palm.map(s=>s[i])));palm=palm.filter(s=>off(s,m)<26)}
-  const isSkin=(X,Y)=>{const f=at(X,Y);return!!f&&palm.some(s=>off(s,f)<13)}
-  const res=FINGERS.map(([t,j])=>{
-    let T=P[t],D=P[j];const M=P[j-1],R=dist(T,M),side=[-(T[1]-M[1])/R,(T[0]-M[0])/R]
-    let best=0,top=-1;for(let o=-1.1;o<=1.1;o+=.1){let n=0;for(let i=0;i<10;i++){const q=.35+i*.06;for(const e of[-.09,0,.09])if(isSkin(M[0]+(T[0]-M[0])*q+side[0]*(o*q+e)*R*.6,M[1]+(T[1]-M[1])*q+side[1]*(o*q+e)*R*.6))n++}const v=n/30-Math.abs(o)*.22;if(v>top+1e-6){top=v;best=o}}
-    if(Math.abs(best)>.15){const m=dist(D,M)/R;T=[T[0]+side[0]*best*R*.6,T[1]+side[1]*best*R*.6];D=[D[0]+side[0]*best*m*R*.6,D[1]+side[1]*best*m*R*.6]}
-    const L=Math.max(18,dist(T,D)),far=dist(T,M),u=[(T[0]-M[0])/far,(T[1]-M[1])/far],v=[-u[1],u[0]]
-    let skin=[];for(let q=0;q<9;q++)for(const o of[-3,0,3]){const f=q*.75/8,s=at(M[0]+(T[0]-M[0])*f+v[0]*o,M[1]+(T[1]-M[1])*f+v[1]*o);if(s)skin.push(s)}
-    if(skin.length<6)return null
-    const mid=[0,1,2,3].map(i=>median(skin.map(s=>s[i])));skin=skin.filter(s=>off(s,mid)<22)
-    const on=(X,Y)=>{const f=at(X,Y);return!!f&&skin.some(s=>off(s,f)<11)}
-    const reach=(X,Y,dx,dy,max,slack)=>{let m=0,miss=0;for(let z=1;z<max;z++){if(on(X+dx*z,Y+dy*z)){m=z;miss=0}else if(++miss>slack)break}return m}
-    const cs=[],ws=[]
-    for(let i=0;i<12;i++){const q=-.35+i*1.05/11,X=D[0]+(T[0]-D[0])*q,Y=D[1]+(T[1]-D[1])*q,a=reach(X,Y,-v[0],-v[1],L*.75,3),b=reach(X,Y,v[0],v[1],L*.75,3);if(a+b>L*.35&&a+b<L*1.25){cs.push([X+v[0]*(b-a)/2,Y+v[1]*(b-a)/2]);ws.push(a+b)}}
-    if(cs.length<5)return null
-    const c0=[0,1].map(i=>cs.reduce((n,p)=>n+p[i],0)/cs.length);let xx=0,xy=0,yy=0;for(const p of cs){const a=p[0]-c0[0],b=p[1]-c0[1];xx+=a*a;xy+=a*b;yy+=b*b}
-    const an=.5*Math.atan2(2*xy,xx-yy);let d=[Math.cos(an),Math.sin(an)],dot=d[0]*u[0]+d[1]*u[1];if(dot<0){d=[-d[0],-d[1]];dot=-dot}if(dot<.93)d=u
-    const along=p=>(p[0]-c0[0])*d[0]+(p[1]-c0[1])*d[1],st=along(D),end=st+reach(c0[0]+d[0]*st,c0[1]+d[1]*st,d[0],d[1],L*2.4,5),w=median(ws),more=end-along(T)
-    if(more<-.1*L||more>.75*L)return null
-    return{o:[(c0[0]+d[0]*(end+w*.06))/k,(c0[1]+d[1]*(end+w*.06))/k],u:d,w:w/k}
+  const k=240/dist(lm[0],lm[9]),[c,x]=canvas(img.width*k,img.height*k);x.filter='blur(1px)';x.drawImage(img,0,0,c.width,c.height)
+  const W=c.width,H=c.height,px=x.getImageData(0,0,W,H).data,P=lm.map(p=>[p[0]*k,p[1]*k]),N=20
+  const bin=i=>{const r=px[i],g=px[i+1],b=px[i+2],l=(r+g+b)/3,q=v=>Math.max(1,Math.min(N-2,v|0));return(q(Math.sqrt(l/255)*N)*N+q((r-g)/(l+20)*13+N*.32))*N+q((g-b)/(l+20)*13+N*.32)}
+  // how far a point is from the bones of the hand
+  const bones=[[0,5],[0,17],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],[0,9],[0,13],[0,1]]
+  const near=(X,Y)=>{let m=1e9;for(const [a,b] of bones){const A=P[a],B=P[b],dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((X-A[0])*dx+(Y-A[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-A[0]-dx*t,Y-A[1]-dy*t);if(d<m)m=d}return m}
+  const skin=new Float32Array(N**3),back=new Float32Array(N**3);let ns=0,nb=0
+  const add=(h,i)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let e=-1;e<2;e++)h[i+(a*N+b)*N+e]+=1/(1+a*a+b*b+e*e)**2}
+  for(let Y=1;Y<H;Y+=3)for(let X=1;X<W;X+=3){const d=near(X,Y),i=(Y*W+X)*4;if(d<9){add(skin,bin(i));ns++}else if(d>58){add(back,bin(i));nb++}}
+  const Z=new Float32Array(N**3);for(let i=0;i<Z.length;i++)Z[i]=Math.max(-2.5,Math.min(2.5,Math.log((skin[i]/(ns||1)+4e-4)/(back[i]/(nb||1)+4e-4))))
+  const at=(X,Y)=>{X=Math.round(X);Y=Math.round(Y);return X<0||Y<0||X>=W||Y>=H?-1:Z[bin((Y*W+X)*4)]}
+  const rgb=(X,Y)=>{X=Math.max(0,Math.min(W-1,Math.round(X)));Y=Math.max(0,Math.min(H-1,Math.round(Y)));const i=(Y*W+X)*4;return[px[i],px[i+1],px[i+2]]}
+  const len=FINGERS.map(([t,j])=>dist(P[t],P[j])),unit=median(len.map((l,i)=>l/REF[i]))
+  const fit=(i,w0,loose)=>{
+    const [t,j]=FINGERS[i],T=P[t],D=P[j],M=P[j-1],a0=Math.atan2(T[0]-M[0],M[1]-T[1]),far=dist(D,M);let best=null
+    for(let da=-.3;da<=.301;da+=.05)for(let ww=1-loose;ww<=1+loose+.01;ww+=.08){
+      const a=a0+da,u=[Math.sin(a),-Math.cos(a)],v=[-u[1],u[0]],w=w0*ww
+      for(let o=-.9;o<=.91;o+=.075){
+        const C=[D[0]+v[0]*o*w0,D[1]+v[1]*o*w0];let n=0,sum=0
+        for(let q=-Math.min(.75*far,1.5*w0);q<1.05*w0;q+=w0*.13){const X=C[0]+u[0]*q,Y=C[1]+u[1]*q,wt=q>.55*w0?.45:1;let inn=0,out=0
+          for(const e of[-.42,-.28,-.14,0,.14,.28,.42])inn+=at(X+v[0]*e*w,Y+v[1]*e*w)
+          for(const e of[.6,.74])out+=Math.min(1.2,at(X+v[0]*e*w,Y+v[1]*e*w))+Math.min(1.2,at(X-v[0]*e*w,Y-v[1]*e*w))
+          sum+=(inn/7-out/4*.9)*wt;n+=wt}
+        const score=sum/n-1.6*(ww-1)**2*4-.55*o*o-2.2*da*da
+        if(!best||score>best.score)best={score,C,u,v,w}
+      }
+    }
+    // the fingertip: the clearest change along the finger, close to where a fingertip should be
+    const {C,u,v,w}=best,want=.65*(LONG[i]*w)+.35*((T[0]-C[0])*u[0]+(T[1]-C[1])*u[1]+.33*len[i]);let end=want,top=-1e9
+    const band=(q,n)=>{const s=[0,0,0];let z=0;for(let m=0;m<n;m++)for(const e of[-.2,-.1,0,.1,.2]){const X=C[0]+u[0]*(q+m)+v[0]*e*w,Y=C[1]+u[1]*(q+m)+v[1]*e*w,r=rgb(X,Y);s[0]+=r[0];s[1]+=r[1];s[2]+=r[2];z+=at(X,Y)}return[s.map(a=>a/n/5),z/n/5]}
+    for(let q=want-.55*w;q<=want+.55*w;q++){const [a,za]=band(q-6,5),[b,zb]=band(q+2,5),g=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])/(40+(a[0]+a[1]+a[2])/6),s=Math.min(1.1,g)+.22*Math.max(-1,Math.min(3,za-zb))-3.2*((q-want)/w)**2;if(s>top){top=s;end=q}}
+    return{score:best.score,o:[(C[0]+u[0]*end)/k,(C[1]+u[1]*end)/k],u,w:w/k}
+  }
+  const first=FINGERS.map((_,i)=>fit(i,unit*REF[i]*SHARE[i],.32)),NORM=REF.map((r,i)=>r*SHARE[i]),size=median(first.map((r,i)=>r.w*k/NORM[i]))
+  return first.map((_,i)=>{
+    const r=fit(i,size*NORM[i],.16);if(i)return r
+    // with the hand flat a thumb rolls outwards, so its nail sits towards the outer edge
+    const v=[-r.u[1],r.u[0]],out=(lm[5][0]-r.o[0])*v[0]+(lm[5][1]-r.o[1])*v[1]>0?-1:1
+    return{...r,o:[r.o[0]+v[0]*out*r.w*.2-r.u[0]*r.w*.06,r.o[1]+v[1]*out*r.w*.2-r.u[1]*r.w*.06],w:r.w*.88}
   })
-  // a finger much wider or thinner than the rest was probably traced onto its neighbour
-  const NORM=[49,41,43,40,33],m=median(res.map((r,i)=>r&&r.w/NORM[i]).filter(Boolean));return{fit:m,list:res.map((r,i)=>r&&Math.abs(r.w/NORM[i]/m-1)<.28?r:null)}
 }
 export async function readPhoto(file,widths){
   let img=await createImageBitmap(file,{imageOrientation:'from-image'})
@@ -81,16 +94,16 @@ export async function readPhoto(file,widths){
   }
   // frame the hand, with room above for long nails
   const shown=lm?.slice(2),xs=shown?.map(p=>p[0]),ys=shown?.map(p=>p[1]),ratio=BOX.h/BOX.w
-  let w=lm?Math.max((Math.max(...xs)-Math.min(...xs))*1.4,(Math.max(...ys)-Math.min(...ys))*1.38/ratio):Math.max(img.width,img.height/ratio),h=w*ratio
-  let x0=lm?(Math.max(...xs)+Math.min(...xs)-w)/2:(img.width-w)/2,y0=lm?Math.min(...ys)-h*.17:(img.height-h)/2
-  if(w<=img.width)x0=Math.max(0,Math.min(img.width-w,x0));if(h<=img.height)y0=Math.max(0,Math.min(img.height-h,y0))
+  // show the whole hand with plenty of the photo around it, and space above for extra long nails
+  const bw=lm&&Math.max(...xs)-Math.min(...xs),bh=lm&&Math.max(...ys)-Math.min(...ys)
+  const w=lm?Math.max(bw*1.7,bh*1.75/ratio,Math.min(img.width,img.height/ratio)*.76):Math.max(img.width,img.height/ratio),h=w*ratio
+  let x0=lm?(Math.max(...xs)+Math.min(...xs)-w)/2:(img.width-w)/2,y0=lm?Math.min(...ys)-h*.27:(img.height-h)/2
+  // stay inside the photo when it is big enough
+  if(w<=img.width)x0=Math.max(0,Math.min(img.width-w,x0));else x0=(img.width-w)/2
+  if(h<=img.height)y0=Math.max(0,Math.min(img.height-h,y0));else y0=Math.min(0,Math.max(img.height-h,y0))
   const [c,x]=canvas(1000,1000*ratio);x.filter='blur(24px)';x.drawImage(img,-60,-60,c.width+120,c.height+120);x.filter='none';x.drawImage(img,-x0*1000/w,-y0*1000/w,img.width*1000/w,img.height*1000/w)
   const src=c.toDataURL('image/jpeg',.88)
   if(!lm)return{src,places:null,failed:failed||'none'}
-  const u1=BOX.w/w,at=p=>[(p[0]-x0)*u1+BOX.x,(p[1]-y0)*u1+BOX.y],pts=FINGERS.map(([t,j])=>[at(lm[t]),at(lm[j])]),len=pts.map(([t,j])=>dist(t,j)),mid=median(len.map((l,i)=>l/REF[i])),edge=trace(img,lm)
-  return{src,places:pts.map(([t,j],i)=>{
-    const e=edge.list[i],L=Math.max(.75*mid*REF[i],Math.min(1.25*mid*REF[i],len[i])),u=e?.u||[(t[0]-j[0])/len[i],(t[1]-j[1])/len[i]]
-    const wide=e?e.w*u1*1.08:edge.fit?edge.fit*[49,41,43,40,33][i]*u1*1.08:L*WIDTH[i],[X,Y]=e?at(e.o):[t[0]+u[0]*L*BACK[i],t[1]+u[1]*L*BACK[i]]
-    return{x:X,y:Y,k:wide/widths[i],a:Math.atan2(u[0],-u[1])*180/Math.PI}
-  })}
+  const u1=BOX.w/w
+  return{src,box:[x0,y0,w],places:trace(img,lm).map((e,i)=>({x:(e.o[0]-x0)*u1+BOX.x,y:(e.o[1]-y0)*u1+BOX.y,k:e.w*u1*1.12/widths[i],a:Math.atan2(e.u[0],-e.u[1])*180/Math.PI}))}
 }
