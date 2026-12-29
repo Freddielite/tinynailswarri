@@ -8,11 +8,11 @@ export const setPalette=list=>{for(const k in COLORS)delete COLORS[k];list.forEa
 const hex=name=>COLORS[name]||FIRST[name]||'#dd9a90';
 export const DESIGNS={Plain:'',French:'French tips',Ombré:'ombré',Leopard:'leopard print','3D flowers':'3D flowers',Charms:'gold charms'};
 export const FINISH=['Glossy','Matte','Chrome'];
-export const SKIN={Deep:'#5a3322',Rich:'#80503a',Warm:'#ab7453',Light:'#dcaf92'};
+export const SKIN={Deep:'#5f3527',Rich:'#7d4a36',Warm:'#a56e55',Light:'#d09c81'};
 export const NAMES=['Thumb','Index','Middle finger','Ring finger','Little finger'];
 export const NUDE='#e0a196';
 // where each nail sits on the hand photo: fingertip x, y, scale, finger width, angle
-const F=[[85,308,.57,92,-24],[194.5,120,.57,82,-6],[297,89,.575,84,-1.5],[382,147,.565,82,3],[459.5,252,.55,68,10]];
+const F=[[83.6,334.3,0.5,92,-19],[197.9,129.4,0.6,82,-2.5],[297.7,97.8,0.617,84,-1],[379.8,154.4,0.59,82,0.5],[461.1,266.7,0.563,68,4]];
 export const DEFS=`
 <linearGradient id="gn"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".09" stop-color="#000" stop-opacity=".22"/><stop offset=".26" stop-color="#fff" stop-opacity=".1"/><stop offset=".42" stop-color="#fff" stop-opacity=".16"/><stop offset=".62" stop-color="#000" stop-opacity=".03"/><stop offset=".86" stop-color="#000" stop-opacity=".24"/><stop offset=".95" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
 <linearGradient id="gl" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
@@ -21,7 +21,7 @@ export const DEFS=`
 <filter id="b3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.4"/></filter><filter id="b1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter><filter id="b2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
 <radialGradient id="gold" cx=".35" cy=".3"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#e4b13c"/><stop offset="1" stop-color="#8a5c0d"/></radialGradient>
 <clipPath id="skinonly"><rect x="-34" y="26" width="68" height="100"/></clipPath>`
-// The hands are renders of a CC0 MakeHuman model, one per skin tone, each covering x 20 to 520 and y 0 to 600.
+// One AI-generated hand photo in four skin tones, lined up exactly, each covering x 20 to 520 and y 0 to 600.
 const photo=tone=>`/img/hand-${tone.toLowerCase()}.webp`
 const skin=tone=>`<image class="skin" href="${photo(tone)}" x="20" y="0" width="500" height="600"/>`
 export const HAND=`<defs>${DEFS}</defs><g id="skins"></g>${F.map(([x,y,k,,a],i)=>`<g class="nail" data-i="${i}" tabindex="0" role="button" transform="translate(${x} ${y}) rotate(${a}) scale(${k})"></g>`).join('')}`;
