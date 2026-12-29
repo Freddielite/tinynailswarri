@@ -17,7 +17,9 @@ export const DEFAULTS={
   hero:{line1:'We sabi',line2:'work',accent:'die.',text:'Acrylics, Gel X, BIAB and press-ons in Effurun. Pick your set, pick your time, and hold your slot with {deposit}.',photo:'/img/w1.jpg',alt:'Long stiletto nails with pale blue tips, silver vines and 3D flowers'},
   builder:{on:true,title:'Build your set',text:'Choose it here and see it on a hand. Tap one nail to give it its own colour or design.',
     colors:[['Baby blue','#8db8ee'],['Cherry red','#b4141c'],['Tangerine','#ff5b1f'],['Hot pink','#e4317f'],['Nude pink','#dd9a90'],['White','#fbf6f2'],['Lilac','#b59ae0'],['Wall green','#4f8a6d'],['Chocolate','#59301f'],['Black','#1b1616']].map(([name,hex])=>({name,hex})),
-    shapes:['Square','Coffin','Almond','Stiletto','Round'],lengths:['Short','Medium','Long','Extra long'],designs:['Plain','French','Ombré','Leopard','3D flowers','Charms'],finishes:['Glossy','Matte','Chrome']},
+    shapes:['Square','Coffin','Almond','Stiletto','Round'],lengths:['Short','Medium','Long','Extra long'],designs:['Plain','French','Ombré','Leopard','3D flowers','Charms'],finishes:['Glossy','Matte','Chrome'],
+    // what each choice adds to the starting price: lengths and finishes per set, designs per nail
+    extras:{lengths:{},designs:{},finishes:{}}},
   looks:{title:'Fresh off the table',items:[
     look('w1','Blue blossom','Stiletto nails with pale blue tips and 3D flowers',{shape:'Stiletto',len:'Long',nails:[['Baby blue','3D flowers']]}),
     look('w2','Gold and onyx','Extra long nails with gold charms and black tips',{shape:'Stiletto',len:'Extra long',nails:[['Nude pink','Charms'],['Nude pink','Charms'],['Black','French'],['Nude pink','Charms'],['Nude pink','Plain']]}),
@@ -34,7 +36,7 @@ export const DEFAULTS={
     {title:'Send your screenshot',text:'Send the payment screenshot to {phone}. That confirms your booking.'}]},
   find:{title:'Find the green wall',photo:'/img/wall.jpg',alt:'A fresh set held up in front of the green wall at Tiny Nails',address:'Effurun-Sapele Road, opposite Our Lady’s High School, Effurun, Delta 330102',map:'Our Lady’s High School, Effurun',phone:'0705 212 3128',whatsapp:'2347052123128',email:'tinyysocials@gmail.com',instagram:''},
   // hours: Sunday first, [open, close] on a 24 hour clock, null when closed
-  booking:{hours:[null,[9,18],[9,17],[9,17],[9,17],[9,17],[8,17]],every:60,days:14,deposit:3000,hold:2,bank:'Access Bank',bankName:'Efurhieme Joy',account:'1892741671'},
+  booking:{hours:[null,[9,18],[9,17],[9,17],[9,17],[9,17],[8,17]],every:60,days:14,deposit:3000,hold:2,bank:'Access Bank',bankName:'Efurhieme Joy',account:'1892741671',online:false},
   messages:{
     confirm:'Hi {name}, your booking at Tiny Nails is confirmed: {service} on {date} at {time}. We are at {address}. See you soon!',
     remind:'Hi {name}, a reminder that we are expecting you at Tiny Nails on {date} at {time} for {service}. Need to change it? Just reply here.',

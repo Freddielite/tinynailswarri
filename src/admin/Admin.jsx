@@ -2,7 +2,8 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {db} from '../db.js'
 import {HEX,merge} from '../site.js'
 import {addDays,today} from '../dates.js'
-import {clash,stateOf} from './bookings.js'
+import {clash,stateOf,stranded} from './bookings.js'
+import {naira} from '../data.js'
 import {Details,NewBooking,TimeOff} from './Booking.jsx'
 import {Bookings,Calendar,Clients,Today} from './Days.jsx'
 import {Services,Settings} from './Manage.jsx'
@@ -44,8 +45,8 @@ function Shell({user}){
     const all=[]
     for(let i=0;;i+=1000){const {data,error}=await db.from('bookings').select('*').gte('day',addDays(today(),-540)).order('day').order('start').order('id').range(i,i+999);if(error){say(error.message,true);setRows(r=>r||[]);return}all.push(...data);if(data.length<1000)break}
     // tell her about online bookings and screenshots that arrived since the last look
-    const keys=new Set(all.filter(b=>b.source==='online'&&['pending','proof'].includes(stateOf(b))).map(b=>b.id+stateOf(b)))
-    if(seen.current){const fresh=all.find(b=>keys.has(b.id+stateOf(b))&&!seen.current.has(b.id+stateOf(b)));if(fresh)say(stateOf(fresh)==='proof'?`${fresh.name} sent a payment screenshot`:`New booking from ${fresh.name}`)}
+    const mark=b=>b.id+(b.paid?'paid':stateOf(b)),keys=new Set(all.filter(b=>b.source==='online'&&(b.paid||['pending','proof'].includes(stateOf(b)))).map(mark))
+    if(seen.current){const fresh=all.find(b=>keys.has(mark(b))&&!seen.current.has(mark(b)));if(fresh)say(fresh.paid?`${fresh.name} paid ${naira(fresh.paid)} online`:stateOf(fresh)==='proof'?`${fresh.name} sent a payment screenshot`:`New booking from ${fresh.name}`)}
     seen.current=new Set([...(seen.current||[]),...keys]);setRows(all)
   },[])
   const reloadServices=useCallback(async()=>{const {data,error}=await db.from('services').select('*').order('pos').order('name');error?say(error.message,true):setServices(data)},[])
@@ -57,7 +58,7 @@ function Shell({user}){
   },[])
   const dirty=useMemo(()=>!!site&&JSON.stringify(site)!==JSON.stringify(draft),[site,draft])
   useEffect(()=>{if(!dirty)return;const f=e=>e.preventDefault();addEventListener('beforeunload',f);return()=>removeEventListener('beforeunload',f)},[dirty])
-  const todo=rows?.filter(b=>stateOf(b)==='proof').length||0
+  const todo=rows?.filter(b=>stateOf(b)==='proof'||(stranded(b)&&b.day>=addDays(today(),-14))).length||0
   useEffect(()=>{document.title=`${todo?`(${todo}) `:''}Tiny Nails admin`},[todo])
   useEffect(()=>{main.current?.scrollTo(0,0);scrollTo(0,0)},[tab])
   const save=async(id,v,msg)=>{const {error}=await db.from('bookings').update(v).eq('id',id);if(error)say(clash(error),true);else say(msg);await load();return!error}

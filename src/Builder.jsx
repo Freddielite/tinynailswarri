@@ -1,18 +1,22 @@
-import {useEffect,useRef} from 'react'
-import {SHAPES,LEN,COLORS,DESIGNS,FINISH,SKIN,NAMES,HAND,calm,createHand,outline,words,isExtra} from './nails.js'
+import {useEffect,useRef,useState} from 'react'
+import {SHAPES,LEN,COLORS,DESIGNS,FINISH,SKIN,NAMES,HAND,PLACES,WIDTHS,calm,createHand,outline,words} from './nails.js'
 import {naira,duration} from './data.js'
-import {useSite} from './site.js'
+import {extrasFor,useSite} from './site.js'
 import {startBooking} from './visit.js'
+import {readPhoto} from './tryon.js'
+import {linkFor,picture} from './share.js'
 const any=a=>a[Math.floor(Math.random()*a.length)]
 const hand={__html:HAND}
 const random=(S,o)=>{
   const look=()=>({color:any(Object.keys(COLORS)),design:any(o.designs)}),main=look(),accent=look(),k=1+Math.floor(Math.random()*4)
   return{...S,shape:any(o.shapes),len:any(o.lengths),finish:any(o.finishes),target:-1,nails:NAMES.map((_,i)=>i===k?accent:main)}
 }
+const list=a=>a.length<2?a[0]:`${a.slice(0,-1).join(', ')} and ${a.at(-1)}`
 export default function Builder({S,setS}){
-  const {builder:o,services}=useSite(),BASES=services.filter(s=>s.builder)
+  const site=useSite(),{builder:o,services}=site,BASES=services.filter(s=>s.builder)
   const only=(all,on)=>all.filter(k=>on.includes(k))
-  const svg=useRef(null),drawing=useRef(null)
+  const svg=useRef(null),drawing=useRef(null),drag=useRef(null),file=useRef(null)
+  const [photo,setPhoto]=useState(null),[ask,setAsk]=useState(false),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[share,setShare]=useState(null)
   useEffect(()=>{
     const d=drawing.current=createHand(svg.current,S)
     // the first coat goes on when the hand scrolls into view
@@ -21,31 +25,79 @@ export default function Builder({S,setS}){
     return()=>{io.disconnect();d.stop()}
   },[])
   useEffect(()=>{drawing.current.update(S)},[S])
+  useEffect(()=>{drawing.current.seat(photo)},[photo])
   // the salon changed its colours (seen in the admin preview)
   useEffect(()=>{drawing.current.repaint()},[o.colors])
-  const one=S.nails[Math.max(0,S.target)],base=BASES.find(b=>b.name===S.base)||BASES[0]
+  const one=S.nails[Math.max(0,S.target)],base=BASES.find(b=>b.name===S.base)||BASES[0],extra=extrasFor(site,S)
   const paint=(k,v)=>setS({...S,nails:S.nails.map((n,i)=>S.target<0||S.target===i?{...n,[k]:v}:n)})
   const same=k=>S.target>=0||S.nails.every(n=>n[k]===one[k])
   const pick=e=>{const g=e.target.closest('.nail');if(g){const i=+g.dataset.i;setS({...S,target:S.target===i?-1:i})}}
-  const Opts=(title,list,on,choose,{kind='',swatch}={})=><fieldset><legend>{title}</legend><div className={`opts ${kind}`}>
-    {list.map(v=><button type="button" key={v} aria-pressed={v===on} onClick={()=>choose(v)} {...(swatch?{style:{'--c':swatch(v)},'aria-label':v,title:v}:{})}>
+  const put=k=>v=>setS({...S,[k]:v})
+  // on a photo, nails can be dragged, turned and resized
+  const nudge=(f,only=S.target)=>setPhoto(p=>({...p,places:p.places.map((q,i)=>only<0||only===i?f(q):q)}))
+  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current.getScreenCTM().inverse())
+  const down=e=>{const g=photo&&e.target.closest('.nail');if(!g)return;e.preventDefault();svg.current.setPointerCapture(e.pointerId);const p=point(e);drag.current={i:+g.dataset.i,x:p.x,y:p.y,far:0}}
+  const move=e=>{const d=drag.current;if(!d)return;const p=point(e),dx=p.x-d.x,dy=p.y-d.y;d.x=p.x;d.y=p.y;d.far+=Math.hypot(dx,dy);nudge(q=>({...q,x:q.x+dx,y:q.y+dy}),d.i)}
+  const up=()=>{const d=drag.current;drag.current=null;if(d&&(d.far<5||S.target!==d.i))setS({...S,target:d.far<5&&S.target===d.i?-1:d.i})}
+  const choose=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return
+    setBusy(true)
+    try{
+      const p=await readPhoto(f,WIDTHS);setPhoto({src:p.src,places:p.places||PLACES});setAsk(false);setS({...S,target:-1})
+      setNote(p.places?'Drag any nail to move it.':p.failed==='load'?'We could not load the nail finder. Drag each nail onto your fingers.':'We could not find your hand. Drag each nail onto your fingers, or try a photo that shows your wrist.')
+    }catch{setNote('That photo could not be opened. Try a JPG or PNG.');setAsk(false)}
+    setBusy(false)
+  }
+  const openShare=async()=>{
+    setShare({})
+    try{const blob=await picture(svg.current,S,site),f=new File([blob],'my-tiny-nails.jpg',{type:'image/jpeg'});setShare({url:URL.createObjectURL(blob),file:f,can:!!navigator.canShare?.({files:[f]})})}
+    catch{setShare({error:true})}
+  }
+  const closeShare=()=>{if(share?.url)URL.revokeObjectURL(share.url);setShare(null)}
+  const Opts=(title,items,on,pickOne,{kind='',swatch}={})=><fieldset><legend>{title}</legend><div className={`opts ${kind}`}>
+    {items.map(v=><button type="button" key={v} aria-pressed={v===on} onClick={()=>pickOne(v)} {...(swatch?{style:{'--c':swatch(v)},'aria-label':v,title:v}:{})}>
       {kind==='shape'&&<svg viewBox="-27 -68 54 128" aria-hidden="true"><path transform="scale(.85)" d={outline(1,{...SHAPES[v],e:v==='Round'?1.2:2})}/></svg>}{!swatch&&v}</button>)}
   </div></fieldset>
-  const put=k=>v=>setS({...S,[k]:v})
   return <div className="lab">
     <div className="stage">
       <div className="who"><span role="status">{S.target<0?'All nails':`${NAMES[S.target]} only`}</span>{S.target>=0&&<button onClick={()=>setS({...S,target:-1})}>Back to all</button>}</div>
-      <svg id="hand" ref={svg} viewBox="20 4 500 594" preserveAspectRatio="xMidYMax meet" role="group" aria-label="Your nail set on a hand" onClick={pick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
+      <div className="frame"><svg id="hand" className={photo?'mine':''} ref={svg} viewBox="20 4 500 594" preserveAspectRatio={photo?'xMidYMid slice':'xMidYMax meet'} role="group" aria-label="Your nail set on a hand" onClick={photo?undefined:pick} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null}}
+        onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
+      <div className="tools">{photo?<>
+        <button aria-label="Smaller nails" onClick={()=>nudge(q=>({...q,k:q.k*.94}))}>−</button><button aria-label="Bigger nails" onClick={()=>nudge(q=>({...q,k:q.k*1.06}))}>+</button>
+        {S.target>=0&&<><button aria-label="Turn left" onClick={()=>nudge(q=>({...q,a:q.a-4}))}>↺</button><button aria-label="Turn right" onClick={()=>nudge(q=>({...q,a:q.a+4}))}>↻</button></>}
+        <button className="wide" onClick={()=>{setPhoto(null);setNote('')}}>Use the model</button></>:<button className="wide main" onClick={()=>setAsk(true)}>Try it on my hand</button>}</div></div>
+      {note&&<p className="tip" role="status">{note}</p>}
     </div>
     <div>
       {Opts('Shape',only(Object.keys(SHAPES),o.shapes),S.shape,put('shape'),{kind:'shape'})}
       {Opts('Length',only(Object.keys(LEN),o.lengths),S.len,put('len'))}
       {Opts('Colour',Object.keys(COLORS),same('color')&&one.color,v=>paint('color',v),{kind:'sw',swatch:v=>COLORS[v]})}
       {Opts('Design',only(Object.keys(DESIGNS),o.designs),same('design')&&one.design,v=>paint('design',v))}
-      <div className="two">{Opts('Finish',only(FINISH,o.finishes),S.finish,put('finish'))}{Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v]})}</div>
+      <div className="two">{Opts('Finish',only(FINISH,o.finishes),S.finish,put('finish'))}{!photo&&Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v]})}</div>
       {BASES.length>1&&Opts('Type of set',BASES.map(b=>b.name),base.name,put('base'))}
-      <div className="sum"><h3>{words(S)}</h3><p>{base&&<>{base.name} start at {naira(base.price)} and take about {duration(base.mins)}.</>}{isExtra(S)&&' Your length or art work will cost extra.'}</p>
-        <div className="row"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="txt" onClick={()=>setS(random(S,o))}>Surprise me</button></div></div>
+      <div className="sum"><h3>{words(S)}</h3>
+        {base&&<div className="cost" aria-live="polite"><p className="tot"><span>{extra.unpriced.length?'From':'About'}</span> {naira(base.price+extra.total)}</p>
+          <p>{base.name} {naira(base.price)}{extra.lines.map(l=>`, ${l.name} ${naira(l.amount)}`).join('')}. Takes about {duration(base.mins)}.{extra.unpriced.length>0&&` Extra cost for ${list(extra.unpriced)}.`}</p></div>}
+        <div className="row"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="txt" onClick={openShare}>Share it</button><button className="txt" onClick={()=>setS(random(S,o))}>Surprise me</button></div></div>
     </div>
+    {ask&&<Pop title="Try it on your hand" onClose={()=>!busy&&setAsk(false)}>
+      <p>Lay your hand flat, fingers a little apart and nails facing up. Get your whole hand and wrist in the photo.</p>
+      <p>Your photo stays on your phone. We never upload it.</p>
+      <button className="btn" disabled={busy} onClick={()=>file.current.click()}>{busy?'Finding your nails…':'Take or choose a photo'}</button><input ref={file} hidden type="file" accept="image/*" onChange={choose}/>
+      <p className="muted">The first time uses about 8 MB of data.</p></Pop>}
+    {share&&<Pop title="Share your set" onClose={closeShare}>
+      {share.url?<img className="card" src={share.url} alt={`Your design: ${words(S)}`}/>:<p>{share.error?'The picture could not be made here. You can still copy the link.':'Making your picture…'}</p>}
+      <div className="row">{share.can&&<button className="btn" onClick={()=>navigator.share({files:[share.file],text:`My next set from Tiny Nails. Make yours: ${linkFor(S)}`}).catch(()=>{})}>Share picture</button>}
+        {share.url&&<a className={share.can?'txt':'btn'} href={share.url} download="my-tiny-nails.jpg">Save picture</a>}<Copy text={linkFor(S)}/></div></Pop>}
   </div>
+}
+function Copy({text}){
+  const [t,setT]=useState('Copy link')
+  return <button className="txt" onClick={()=>navigator.clipboard.writeText(text).then(()=>setT('Link copied'),()=>setT('Could not copy'))}>{t}</button>
+}
+function Pop({title,onClose,children}){
+  const ref=useRef(null)
+  useEffect(()=>{const d=ref.current;if(!d.open)d.showModal();return()=>d.close()},[])
+  return <dialog className="pop" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>e.target===ref.current&&onClose()}><div><h3>{title}</h3>{children}<button className="txt" onClick={onClose}>Close</button></div></dialog>
 }

@@ -4,6 +4,7 @@ import {useSite,fill,hoursList,openStatus,safePhoto} from './site.js'
 import {dow,today} from './dates.js'
 import {START,NAMES,SHAPES,calm,outline} from './nails.js'
 import {startBooking} from './visit.js'
+import {decode} from './share.js'
 import Builder from './Builder.jsx'
 const almond=outline(1,{...SHAPES.Almond,e:2})
 export const PaintedNail=({k})=><svg viewBox="-26 -66 52 124" aria-hidden="true"><path d={almond} transform="scale(.8)" style={{fill:"var(--blush)",stroke:"var(--ink)",strokeWidth:2}}/><g className="fillup" style={{clipPath:`inset(${k}% 0 0 0)`}}><path d={almond} transform="scale(.8)" style={{fill:"var(--red)"}}/></g></svg>
@@ -11,6 +12,7 @@ const Edge=({from})=><svg className="edge" preserveAspectRatio="none" viewBox="0
 export default function Home(){
   const site=useSite(),{hero,builder,looks,prices,reviews,steps,find,services}=site
   const [S,setS]=useState(()=>{const {colors:c,designs:d,shapes,lengths,finishes}=builder,pick=(v,l)=>l.includes(v)?v:l[0]
+    const sent=decode(new URLSearchParams(location.search).get('design'));if(sent)return sent
     return{...START,shape:pick(START.shape,shapes),len:pick(START.len,lengths),finish:pick(START.finish,finishes),nails:START.nails.map(n=>({color:pick(n.color,c.map(x=>x.name)),design:pick(n.design,d)}))}})
   const [open,setOpen]=useState(0),[bar,setBar]=useState(false),now=openStatus(site),day=dow(today())
   const tel=`tel:${find.phone.replace(/[^\d+]/g,'')}`,wa=`https://wa.me/${find.whatsapp.replace(/\D/g,'')}`,on=builder.on&&builder.colors.length>0

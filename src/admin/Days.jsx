@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {naira} from '../data.js'
 import {open} from '../site.js'
 import {addDays,at,dow,fmt,nowMins,today} from '../dates.js'
-import {STATUS,clientsOf,live,past,stateOf} from './bookings.js'
+import {STATUS,clientsOf,live,past,stateOf,stranded} from './bookings.js'
 import {Tag,Wa} from './Booking.jsx'
 import {Icon,useDesk} from './parts.jsx'
 const Row=({b,when,children})=>{const {openIt}=useDesk();return <div className="rowb"><button className="rb" onClick={()=>openIt(b)}><span className="when">{when==='day'?<>{fmt(b.day)}<b>{at(b.start)}</b></>:<b>{at(b.start)}</b>}</span><span className="who2"><b>{b.status==='blocked'?'Time off':b.name}</b>{b.status==='blocked'?b.note||(b.mins>=1440?'All day':`Until ${at(b.start+b.mins)}`):b.service}</span></button>{children??<Tag b={b}/>}</div>}
@@ -12,9 +12,10 @@ export function Today(){
   const day=rows.filter(b=>b.day===t&&b.status!=='cancelled'),next=rows.filter(b=>b.day===tm&&b.status==='confirmed')
   const check=rows.filter(b=>stateOf(b)==='proof'&&!past(b)),close=rows.filter(b=>b.status==='confirmed'&&past(b)),wait=rows.filter(b=>stateOf(b)==='pending'&&!past(b))
   const mon=addDays(t,-((dow(t)+6)%7)),week=rows.filter(b=>live(b)&&b.status!=='no_show'&&b.day>=mon&&b.day<=addDays(mon,6)),month=rows.filter(b=>b.status==='completed'&&b.day.slice(0,7)===t.slice(0,7)),sum=l=>l.reduce((n,b)=>n+b.price,0)
-  const todo=check.length+close.length
+  const lost=rows.filter(b=>stranded(b)&&b.day>=addDays(t,-14)),todo=check.length+close.length+lost.length
   return <><div className="top"><div><h1>{fmt(t,{weekday:'long',day:'numeric',month:'long'})}</h1><p>{day.filter(live).length?`${day.filter(live).length} ${day.filter(live).length===1?'client':'clients'} today`:'No clients today'}{todo?`, ${todo} ${todo===1?'thing needs':'things need'} you`:''}</p></div><div className="acts"><button className="b" onClick={()=>openNew({})}><Icon n="plus"/>New booking</button><button className="b ghost" onClick={()=>openOff({})}>Block time off</button></div></div>
     <div className="cols"><div>
+      {lost.length>0&&<section className="card hot"><h2>Paid, but needs a new time</h2>{lost.map(b=><Row key={b.id} b={b} when="day"><Wa b={b}>Message</Wa></Row>)}</section>}
       {check.length>0&&<section className="card hot"><h2>Payments to check</h2>{check.map(b=><Row key={b.id} b={b} when="day"><button className="b small" onClick={()=>save(b.id,{status:'confirmed'},'Booking confirmed')}>Confirm</button></Row>)}</section>}
       {close.length>0&&<section className="card"><h2>How did these go?</h2>{close.map(b=><Row key={b.id} b={b} when="day"><span className="acts"><button className="b small" onClick={()=>save(b.id,{status:'completed'},'Marked as done')}>Done</button><button className="b small ghost" onClick={()=>save(b.id,{status:'no_show'},'Marked as a no-show')}>No-show</button></span></Row>)}</section>}
       <section className="card"><h2>Today</h2>{day.length?day.map(b=><div key={b.id} className={b.start<=now&&now<b.start+b.mins&&b.mins<1440?'isnow':''}><Row b={b}/></div>):<Empty>Nothing booked. New bookings show up here by themselves.</Empty>}</section>
@@ -47,7 +48,7 @@ export function Bookings(){
   const {rows,openNew}=useDesk(),[f,setF]=useState('coming'),[q,setQ]=useState(''),[max,setMax]=useState(50),t=today()
   const F={coming:['Coming up',b=>live(b)&&b.day>=t],proof:['Check payment',b=>stateOf(b)==='proof'],pending:['Awaiting deposit',b=>stateOf(b)==='pending'],past:['Past',b=>live(b)&&b.day<t],cancelled:['Cancelled',b=>b.status==='cancelled'&&b.service!=='Time off'],all:['All',b=>b.service!=='Time off']}
   const s=q.trim().toLowerCase(),hit=rows.filter(b=>F[f][1](b)&&(!s||[b.name,b.phone,b.service,b.idea,b.note].some(x=>x?.toLowerCase().includes(s))));if(['past','cancelled','all'].includes(f))hit.reverse()
-  const csv=()=>{const cols=['day','time','name','phone','service','price','deposit','status','idea','note'],esc=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return`"${v.replaceAll('"','""')}"`}
+  const csv=()=>{const cols=['day','time','name','phone','service','price','deposit','paid','status','idea','note'],esc=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return`"${v.replaceAll('"','""')}"`}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[cols.join(),...hit.map(b=>cols.map(c=>esc(c==='time'?at(b.start):c==='status'?STATUS[stateOf(b)]:b[c])).join())].join('\n')],{type:'text/csv'}));a.download=`tiny-nails-bookings-${t}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
   return <><div className="top"><h1>Bookings</h1><div className="acts"><button className="b" onClick={()=>openNew({})}><Icon n="plus"/>New booking</button><button className="b ghost" disabled={!hit.length} onClick={csv}>Download list</button></div></div>
     <input className="search" type="search" placeholder="Search name, phone, service or note" aria-label="Search bookings" value={q} onChange={e=>setQ(e.target.value)}/>

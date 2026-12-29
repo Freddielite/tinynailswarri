@@ -1,7 +1,7 @@
 import {createContext,useContext} from 'react'
 import {db} from './db.js'
 import {DEFAULTS,SERVICES,naira} from './data.js'
-import {setPalette} from './nails.js'
+import {DESIGNS,setPalette} from './nails.js'
 import {DAYS,at,dow,nowMins,today} from './dates.js'
 export const Site=createContext(null)
 export const useSite=()=>useContext(Site)
@@ -25,6 +25,16 @@ export function applyLook(site){
 }
 export const setPolish=site=>setPalette(site.builder.colors.filter(c=>c.name&&HEX.test(c.hex)))
 export const depositFor=(site,s)=>s.deposit??Math.min(site.booking.deposit,s.price)
+// what a design adds, line by line; `open` lists choices that cost extra but have no price yet
+export function extrasFor(site,S){
+  const x=site.builder.extras||{},lines=[],unpriced=[],count={}
+  const add=(name,each,n,costs)=>{if(each>0)lines.push({name,amount:each*n});else if(each==null&&costs)unpriced.push(name)}
+  add(`${S.len.toLowerCase()} length`,x.lengths?.[S.len],1,/long/i.test(S.len))
+  S.nails.forEach(n=>{count[n.design]=(count[n.design]||0)+2})
+  for(const d in count)add(DESIGNS[d]||'plain colour',x.designs?.[d],count[d],['Leopard','3D flowers','Charms'].includes(d))
+  add(S.finish.toLowerCase(),x.finishes?.[S.finish],1,false)
+  return{lines,unpriced,total:lines.reduce((n,l)=>n+l.amount,0)}
+}
 export const fill=(text,site)=>(text||'').replaceAll('{deposit}',naira(site.booking.deposit)).replaceAll('{phone}',site.find.phone)
 export const groups=list=>{const m=new Map();list.forEach(s=>m.set(s.grp||'Other',[...(m.get(s.grp||'Other')||[]),s]));return[...m]}
 const mins=h=>Math.round(h*60)

@@ -48,6 +48,13 @@ export const coat=(S,i,p)=>{const {color,design}=S.nails[i],c=hex(color),n=nw(i)
  return `<g class="coat"><clipPath id="${id}"><path d="${o}"/></clipPath><g clip-path="url(#${id})">${a}<path d="${o}" fill="url(#gn)" opacity="${S.finish==='Matte'?.8:1}"/><path d="${o}" fill="url(#gl)"/>${sh}<path d="${o}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="3" filter="url(#b1)"/></g>${top}</g>`};
 
 export const START={shape:'Stiletto',len:'Long',finish:'Glossy',skin:'Deep',base:'Acrylic nails',target:-1,nails:NAMES.map(()=>({color:'Baby blue',design:'3D flowers'}))}
+// designs arrive from links, saved visits and the database, so check every part before drawing one
+export const cleanDesign=d=>{
+  if(!d||!SHAPES[d.shape]||!LEN[d.len]||!FINISH.includes(d.finish)||!Array.isArray(d.nails)||d.nails.length!==5||d.nails.some(n=>!n||typeof n.color!=='string'||n.color.length>40||!(n.design in DESIGNS)))return null
+  return{shape:d.shape,len:d.len,finish:d.finish,skin:SKIN[d.skin]?d.skin:'Deep',base:String(d.base||'').slice(0,80),target:-1,nails:d.nails.map(n=>({color:n.color,design:n.design}))}
+}
+export const WIDTHS=F.map(f=>f[3])
+export const PLACES=F.map(([x,y,k,,a])=>({x,y,k,a}))
 export const isExtra=S=>/long/i.test(S.len)||S.nails.some(n=>/flower|Charm|Leopard/.test(n.design))
 export const words=S=>{
   const count={}
@@ -68,6 +75,8 @@ export function createHand(svg,first){
   let S=first,cur=target(S),raf
   const nails=[...svg.querySelectorAll('.nail')],skins=svg.querySelector('#skins');let shown
   skins.replaceChildren()
+  let mine=null
+  const seat=p=>p.forEach((q,i)=>nails[i].setAttribute('transform',`translate(${q.x} ${q.y}) rotate(${q.a}) scale(${q.k})`))
   const draw=(i,brush,delay=0)=>{
     const g=nails[i],old=brush&&g.querySelector('.coat:last-of-type')?.outerHTML||''
     g.innerHTML=`<g clip-path="url(#skinonly)"><path d="${outline(i,cur)}" fill="#000" opacity=".5" transform="translate(1.5 6)" filter="url(#b3)"/><path d="${outline(i,cur)}" fill="#1a0803" opacity=".6" transform="translate(.6 2)" filter="url(#b1)"/></g>${old}${coat(S,i,cur)}<path class="ring" d="${outline(i,{...cur,e:cur.e+.12})}" transform="scale(1.18)"/>`
@@ -79,9 +88,9 @@ export function createHand(svg,first){
     f(t0)
   }
   const label=()=>{
-    if(shown!==S.skin){
+    if(!mine&&shown!==S.skin){
       const tone=shown=S.skin,img=new Image();img.src=photo(tone)
-      img.decode().catch(()=>{}).then(()=>{if(shown!==tone||!skins.isConnected)return;skins.insertAdjacentHTML('beforeend',skin(tone));const now=skins.lastChild,done=()=>{while(skins.firstChild!==now&&now.parentNode)skins.firstChild.remove()};calm||!skins.children[1]?done():now.animate([{opacity:0},{opacity:1}],{duration:320}).finished.then(done,done)})
+      img.decode().catch(()=>{}).then(()=>{if(mine||shown!==tone||!skins.isConnected)return;skins.insertAdjacentHTML('beforeend',skin(tone));const now=skins.lastChild,done=()=>{while(skins.firstChild!==now&&now.parentNode)skins.firstChild.remove()};calm||!skins.children[1]?done():now.animate([{opacity:0},{opacity:1}],{duration:320}).finished.then(done,done)})
     }
     nails.forEach((g,i)=>{g.classList.toggle('on',S.target===i);g.setAttribute('aria-pressed',S.target===i);g.setAttribute('aria-label',`${NAMES[i]}: ${S.nails[i].color}, ${S.nails[i].design}`)})
   }
@@ -93,6 +102,11 @@ export function createHand(svg,first){
       if(p.shape!==S.shape||p.len!==S.len)reshape()
       else nails.map((_,i)=>i).filter(i=>p.finish!==S.finish||p.nails[i].color!==S.nails[i].color||p.nails[i].design!==S.nails[i].design).forEach((i,n)=>draw(i,true,n*70))
       label()
+    },
+    // a client's own photo with their nail positions, or null for the model's hand
+    seat(p){
+      if(p?.src!==mine?.src){mine=p;if(p){skins.innerHTML=`<image x="20" y="4" width="500" height="594" preserveAspectRatio="xMidYMid slice"/>`;skins.firstChild.setAttribute('href',p.src)}else{shown=null;skins.replaceChildren();label()}}
+      seat(p?p.places:PLACES)
     },
     stop:()=>cancelAnimationFrame(raf)
   }

@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {db} from '../db.js'
 import {naira,duration} from '../data.js'
 import {depositFor,groups,safePhoto} from '../site.js'
@@ -35,10 +35,31 @@ export function Settings(){
   return <><div className="top"><div><h1>Settings</h1><p>These go live when you publish.</p></div></div><div className="cols even"><div>
     <section className="card"><h2>Opening hours</h2>{[1,2,3,4,5,6,0].map(i=>{const h=b.hours[i];return <div className="hr" key={i}><Toggle label={DAYS[i]} checked={!!h} onChange={on=>hour(i,on?[9,17]:null)}/>{h?<span>{[0,1].map(n=><select key={n} aria-label={`${DAYS[i]} ${n?'closing':'opening'} time`} value={h[n]} onChange={e=>hour(i,h.map((x,j)=>j===n?+e.target.value:x))}>{HALVES.map(t=><option key={t} value={t}>{at(t*60)}</option>)}</select>)}</span>:<span className="soft">Closed</span>}</div>})}<p className="soft">For holidays or a few hours off, use “Block time off” in the calendar.</p></section>
     <section className="card"><h2>Online booking</h2><div className="two2"><Pick label="Start times every" value={b.every} onChange={v=>set('booking','every')(+v)} options={[[30,'30 minutes'],[60,'Hour'],[90,'Hour and a half'],[120,'2 hours']]}/><Pick label="Clients can book up to" value={b.days} onChange={v=>set('booking','days')(+v)} options={[[7,'1 week ahead'],[14,'2 weeks ahead'],[21,'3 weeks ahead'],[28,'4 weeks ahead'],[42,'6 weeks ahead']]}/><Num label="Usual deposit (₦)" value={b.deposit} onChange={v=>set('booking','deposit')(v??0)}/><Pick label="Hold unpaid slots for" value={b.hold} onChange={v=>set('booking','hold')(+v)} options={[[1,'1 hour'],[2,'2 hours'],[4,'4 hours'],[12,'12 hours'],[24,'24 hours']]}/></div></section>
-    <section className="card"><h2>Bank account for deposits</h2><Text label="Bank" value={b.bank} onChange={set('booking','bank')}/><Text label="Account name" value={b.bankName} onChange={set('booking','bankName')}/><Text label="Account number" inputMode="numeric" value={b.account} onChange={set('booking','account')}/><p className="soft">Clients send money to this account, so check every digit before you publish.</p></section>
+    <Online on={b.online} set={set('booking','online')}/>
+    <section className="card"><h2>Bank account for transfers</h2><Text label="Bank" value={b.bank} onChange={set('booking','bank')}/><Text label="Account name" value={b.bankName} onChange={set('booking','bankName')}/><Text label="Account number" inputMode="numeric" value={b.account} onChange={set('booking','account')}/><p className="soft">Clients send money to this account, so check every digit before you publish.</p></section>
   </div><div>
+    <Alerts/>
     <section className="card"><h2>Contact</h2><Text label="Phone number" value={d.find.phone} onChange={set('find','phone')}/><Text label="WhatsApp number" hint="With country code and no plus, like 2347052123128." inputMode="numeric" value={d.find.whatsapp} onChange={set('find','whatsapp')}/><Text label="Email" type="email" value={d.find.email} onChange={set('find','email')}/><Text label="Instagram link" placeholder="https://instagram.com/yourname" value={d.find.instagram} onChange={set('find','instagram')}/><Text area={2} label="Address" value={d.find.address} onChange={set('find','address')}/><Text label="Place name for directions" hint="What Google Maps should search for." value={d.find.map} onChange={set('find','map')}/></section>
     <section className="card"><h2>WhatsApp messages</h2><p className="soft">You can use {'{name} {service} {date} {time} {address} {price} {deposit} {balance}'}.</p>{[['confirm','Confirmation'],['remind','Reminder'],['move','New time'],['cancel','Cancellation']].map(([k,n])=><Text key={k} area label={n} value={d.messages[k]} onChange={set('messages',k)}/>)}</section>
     <section className="card"><h2>Your login</h2><p className="soft">Signed in as {user.email}</p><form onSubmit={async e=>{e.preventDefault();const {error}=await db.auth.updateUser({password:pw});say(error?error.message:'Password changed',!!error);if(!error)setPw('')}}><Field label="New password"><input type="password" autoComplete="new-password" minLength={10} required value={pw} onChange={e=>setPw(e.target.value)}/></Field><button className="b ghost" disabled={pw.length<10}>Change password</button></form></section>
   </div></div></>
+}
+// what the server has been given; it never sends a key back
+const useStatus=()=>{const [s,setS]=useState(null);useEffect(()=>{fetch('/api/status').then(r=>r.ok?r.json():{}).then(setS,()=>setS({}))},[]);return s}
+function Online({on,set}){
+  const s=useStatus(),hook=`${location.origin}/api/paystack`
+  return <section className="card"><h2>Online deposits</h2>
+    {!s?<p className="soft">Checking…</p>:s.pay?<><p className="state on">Paystack is connected{s.test?' in test mode. No real money moves yet':''}.</p><Toggle label="Let clients pay the deposit online" checked={on} onChange={set}/><p className="soft">Paid deposits confirm the booking by themselves. Give this address to Paystack as the webhook URL: <b>{hook}</b></p></>
+    :<><p className="state">Not connected yet</p><ol className="how"><li>Create or open your Paystack account.</li><li>Copy the secret key from Settings, then API Keys.</li><li>In Vercel, add it as <code>PAYSTACK_SECRET_KEY</code>.</li><li>Add your Supabase secret key as <code>SUPABASE_SECRET_KEY</code>, then redeploy.</li><li>In Paystack, set the webhook URL to <code>{hook}</code></li></ol>{on&&<Toggle label="Let clients pay the deposit online" checked={on} onChange={set}/>}</>}
+  </section>
+}
+function Alerts(){
+  const {say}=useDesk(),s=useStatus(),[to,setTo]=useState(null),[was,setWas]=useState(''),[bad,setBad]=useState(null),[busy,setBusy]=useState(false)
+  useEffect(()=>{db.from('private_settings').select('alert_email').eq('id',1).maybeSingle().then(({data})=>{setTo(data?.alert_email||'');setWas(data?.alert_email||'')});db.from('alerts').select('error,created_at').order('created_at',{ascending:false}).limit(1).then(({data})=>setBad(data?.[0]?.error||null))},[])
+  const save=async e=>{e.preventDefault();setBusy(true);const {error}=await db.from('private_settings').update({alert_email:to.trim()}).eq('id',1);setBusy(false);if(error)return say(error.message,true);setWas(to.trim());say('Alert address saved')}
+  const test=async()=>{setBusy(true);try{const {data}=await db.auth.getSession(),r=await fetch('/api/alert',{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${data.session?.access_token}`},body:'{"test":true}'}),d=await r.json();r.ok?say(`Test email sent to ${d.to.join(', ')}`):say(d.error,true)}catch{say('The test could not be sent. Try again.',true)}setBusy(false)}
+  return <section className="card"><h2>Email alerts</h2>
+    {!s?<p className="soft">Checking…</p>:s.email?<p className="state on">Connected. You get an email for each new booking, screenshot and online deposit.</p>:<><p className="state">Not connected yet</p><ol className="how"><li>Create a free account at resend.com and make an API key.</li><li>In Vercel, add it as <code>RESEND_API_KEY</code>.</li><li>Add your Supabase secret key as <code>SUPABASE_SECRET_KEY</code>, then redeploy.</li></ol></>}
+    {bad&&<p className="warn">The last alert did not go out: {bad}</p>}
+    {to!==null&&<form onSubmit={save}><Text label="Send alerts to" type="email" hint="Saved straight away. Leave empty to use the email you sign in with." value={to} onChange={setTo}/><div className="acts"><button className="b" disabled={busy||to.trim()===was}>Save address</button>{s?.email&&<button type="button" className="b ghost" disabled={busy||to.trim()!==was} onClick={test}>Send a test</button>}</div></form>}</section>
 }
