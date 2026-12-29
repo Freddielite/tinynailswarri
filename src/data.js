@@ -20,7 +20,7 @@ export const DEFAULTS={
     shapes:['Square','Coffin','Almond','Stiletto','Round'],lengths:['Short','Medium','Long','Extra long'],designs:['Plain','French','Ombré','Leopard','3D flowers','Charms'],finishes:['Glossy','Matte','Chrome'],
     // what each choice adds to the starting price: lengths and finishes per set, designs per nail
     extras:{lengths:{},designs:{},finishes:{}}},
-  looks:{title:'Fresh off the table',items:[
+  looks:{title:'Fresh off the table',askOn:true,askTitle:'Have a picture in mind?',askText:'Saved something from Instagram or Pinterest? Add up to three pictures and we will work from them.',items:[
     look('w1','Blue blossom','Stiletto nails with pale blue tips and 3D flowers',{shape:'Stiletto',len:'Long',nails:[['Baby blue','3D flowers']]}),
     look('w2','Gold and onyx','Extra long nails with gold charms and black tips',{shape:'Stiletto',len:'Extra long',nails:[['Nude pink','Charms'],['Nude pink','Charms'],['Black','French'],['Nude pink','Charms'],['Nude pink','Plain']]}),
     look('w3','Tiger tips','Stiletto nails with orange, white and pink tips',{shape:'Stiletto',len:'Long',nails:[['Hot pink','Ombré'],['Hot pink','Ombré'],['Tangerine','French'],['White','French'],['Tangerine','French']]}),

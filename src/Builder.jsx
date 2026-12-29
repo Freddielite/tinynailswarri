@@ -5,6 +5,7 @@ import {extrasFor,useSite} from './site.js'
 import {startBooking} from './visit.js'
 import {readPhoto} from './tryon.js'
 import {linkFor,picture} from './share.js'
+import {I} from './ui.jsx'
 const any=a=>a[Math.floor(Math.random()*a.length)]
 const hand={__html:HAND}
 const random=(S,o)=>{
@@ -88,7 +89,7 @@ export default function Builder({S,setS}){
       <div className="sum"><h3>{words(S)}</h3>
         {base&&<div className="cost" aria-live="polite"><p className="tot"><span>{extra.unpriced.length?'From':'About'}</span> {naira(base.price+extra.total)}</p>
           <p>{base.name} {naira(base.price)}{extra.lines.map(l=>`, ${l.name} ${naira(l.amount)}`).join('')}. Takes about {duration(base.mins)}.{extra.unpriced.length>0&&` Extra cost for ${list(extra.unpriced)}.`}</p></div>}
-        <div className="row"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="txt" onClick={openShare}>Share it</button><button className="txt" onClick={()=>setS(random(S,o))}>Surprise me</button></div></div>
+        <div className="row acts"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="alt" onClick={openShare}><I n="share"/>Share it</button><button className="alt" onClick={()=>setS(random(S,o))}><I n="mix"/>Surprise me</button></div></div>
     </div>
     {ask&&<Pop title="Try it on your hand" onClose={()=>!busy&&setAsk(false)}>
       <p>Lay your hand flat, fingers a little apart and nails facing up. Get your whole hand and wrist in the photo.</p>
@@ -97,16 +98,16 @@ export default function Builder({S,setS}){
       <p className="muted">The first time uses about 8 MB of data.</p></Pop>}
     {share&&<Pop title="Share your set" onClose={closeShare}>
       {share.url?<img className="card" src={share.url} alt={`Your design: ${words(S)}`}/>:<p>{share.error?'The picture could not be made here. You can still copy the link.':'Making your picture…'}</p>}
-      <div className="row">{share.can&&<button className="btn" onClick={()=>navigator.share({files:[share.file],text:`My next set from Tiny Nails. Make yours: ${linkFor(S)}`}).catch(()=>{})}>Share picture</button>}
-        {share.url&&<a className={share.can?'txt':'btn'} href={share.url} download="my-tiny-nails.jpg">Save picture</a>}<Copy text={linkFor(S)}/></div></Pop>}
+      <div className="row acts">{share.can&&<button className="btn" onClick={()=>navigator.share({files:[share.file],text:`My next set from Tiny Nails. Make yours: ${linkFor(S)}`}).catch(()=>{})}>Share picture</button>}
+        {share.url&&<a className={share.can?'alt':'btn'} href={share.url} download="my-tiny-nails.jpg">Save picture</a>}<Copy text={linkFor(S)}/></div></Pop>}
   </div>
 }
 function Copy({text}){
   const [t,setT]=useState('Copy link')
-  return <button className="txt" onClick={()=>navigator.clipboard.writeText(text).then(()=>setT('Link copied'),()=>setT('Could not copy'))}>{t}</button>
+  return <button className="alt" onClick={()=>navigator.clipboard.writeText(text).then(()=>setT('Link copied'),()=>setT('Could not copy'))}><I n="copy"/>{t}</button>
 }
 function Pop({title,onClose,children}){
   const ref=useRef(null)
   useEffect(()=>{const d=ref.current;if(!d.open)d.showModal();return()=>d.close()},[])
-  return <dialog className="pop" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>e.target===ref.current&&onClose()}><div><h3>{title}</h3>{children}<button className="txt" onClick={onClose}>Close</button></div></dialog>
+  return <dialog className="pop" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>e.target===ref.current&&onClose()}><div><header><h3>{title}</h3><button className="round" aria-label="Close" onClick={onClose}><I n="close"/></button></header>{children}</div></dialog>
 }

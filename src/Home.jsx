@@ -5,6 +5,7 @@ import {dow,today} from './dates.js'
 import {START,NAMES,SHAPES,calm,outline} from './nails.js'
 import {startBooking} from './visit.js'
 import {decode} from './share.js'
+import {I,Ideas,usePics} from './ui.jsx'
 import Builder from './Builder.jsx'
 const almond=outline(1,{...SHAPES.Almond,e:2})
 export const PaintedNail=({k})=><svg viewBox="-26 -66 52 124" aria-hidden="true"><path d={almond} transform="scale(.8)" style={{fill:"var(--blush)",stroke:"var(--ink)",strokeWidth:2}}/><g className="fillup" style={{clipPath:`inset(${k}% 0 0 0)`}}><path d={almond} transform="scale(.8)" style={{fill:"var(--red)"}}/></g></svg>
@@ -14,7 +15,7 @@ export default function Home(){
   const [S,setS]=useState(()=>{const {colors:c,designs:d,shapes,lengths,finishes}=builder,pick=(v,l)=>l.includes(v)?v:l[0]
     const sent=decode(new URLSearchParams(location.search).get('design'));if(sent)return sent
     return{...START,shape:pick(START.shape,shapes),len:pick(START.len,lengths),finish:pick(START.finish,finishes),nails:START.nails.map(n=>({color:pick(n.color,c.map(x=>x.name)),design:pick(n.design,d)}))}})
-  const [open,setOpen]=useState(0),[bar,setBar]=useState(false),now=openStatus(site),day=dow(today())
+  const pics=usePics(),[open,setOpen]=useState(0),[bar,setBar]=useState(false),now=openStatus(site),day=dow(today())
   const tel=`tel:${find.phone.replace(/[^\d+]/g,'')}`,wa=`https://wa.me/${find.whatsapp.replace(/\D/g,'')}`,on=builder.on&&builder.colors.length>0
   const LINKS=[on&&['#build',builder.title],looks.items.length&&['#work','Lookbook'],['#services','Prices'],['#before',steps.title],['#find','Find us']].filter(Boolean)
   // each section's top edge takes the colour of the section above it
@@ -47,9 +48,9 @@ export default function Home(){
         <button className="menu" onClick={()=>sheet.current.showModal()}>Menu</button></div>
       <div className="w say"><h1 style={{'--n':Math.max(9,hero.line1.length,hero.line2.length+hero.accent.length+1)}}>{hero.line1}<br/>{hero.line2} <em>{hero.accent}</em></h1><div>
         <p>{fill(hero.text,site)}</p>
-        <div className="row"><a className="btn" href={on?'#build':'#services'}>{on?builder.title:'See prices'}</a><button className="txt" onClick={()=>startBooking()}>Book your slot</button></div></div></div>
+        <div className="row acts"><a className="btn" href={on?'#build':'#services'}>{on?builder.title:'See prices'}</a><button className="alt" onClick={()=>startBooking()}>Book your slot</button></div></div></div>
     </header>
-    <dialog id="sheet" ref={sheet} aria-label="Menu"><button className="txt" onClick={()=>sheet.current.close()}>Close</button>{LINKS.map(([h,t])=><a key={h} href={h} onClick={()=>sheet.current.close()}>{t}</a>)}</dialog>
+    <dialog id="sheet" ref={sheet} aria-label="Menu"><button className="mini" onClick={()=>sheet.current.close()}><I n="close"/>Close</button>{LINKS.map(([h,t])=><a key={h} href={h} onClick={()=>sheet.current.close()}>{t}</a>)}</dialog>
 
     {on&&<section id="build"><Edge from="red"/><div className="w">
       <div className="bh"><h2>{builder.title}</h2><p>{builder.text}</p></div>
@@ -60,8 +61,9 @@ export default function Home(){
       <div className="w lh"><h2>{looks.title}</h2><div className="arr"><button aria-label="Previous looks" onClick={()=>slide(-1)}><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button aria-label="Next looks" onClick={()=>slide(1)}><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div></div>
       <div className="reel" ref={reel} tabIndex="0" role="group" aria-label="Lookbook" onKeyDown={e=>{if(e.target===reel.current&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();slide(e.key==='ArrowRight'?1:-1)}}}>
         {looks.items.map(l=><article className="look" key={l.id}><div className="ph"><img loading="lazy" src={safePhoto(l.photo)} alt={l.alt||l.name}/></div><h3>{l.name}</h3>
-          <div className="row"><button className="txt" onClick={()=>startBooking({look:l.id,service:l.service||undefined})}>Book this look</button>{on&&l.preset&&<button className="txt" onClick={()=>change(l.preset)}>Change it up</button>}</div></article>)}
-      </div></section>}
+          <div className="row acts"><button className="btn" onClick={()=>startBooking({look:l.id,service:l.service||undefined})}>Book this look</button>{on&&l.preset&&<button className="alt" onClick={()=>change(l.preset)}>Change it up</button>}</div></article>)}
+      </div>
+      {looks.askOn&&<div className="w ask"><div><h3>{looks.askTitle}</h3><p>{looks.askText}</p></div><div><Ideas/>{pics.length>0&&<button className="btn" onClick={()=>startBooking()}>Book with {pics.length===1?'this picture':'these pictures'}</button>}</div></div>}</section>}
 
     <section id="services"><Edge from={above('services')}/><div className="w pl">
       <div><h2>{prices.title}</h2><p>{prices.text}</p>
@@ -83,9 +85,9 @@ export default function Home(){
       <img loading="lazy" src={safePhoto(find.photo)} alt={find.alt}/>
       <div><h2>{find.title}</h2><p>{find.address}</p><p id="now">{now}</p>
         <dl>{hoursList(site).map(h=><div key={h.label} className={h.days.includes(day)?'today':''}><dt>{h.label}</dt><dd>{h.text}</dd></div>)}</dl>
-        <div className="row"><a className="btn ink" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(find.map)}>Get directions</a><a className="txt" href={tel}>Call {find.phone}</a></div></div>
+        <div className="row acts tall"><a className="btn ink" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(find.map)}>Get directions</a><a className="alt" href={tel}><I n="phone"/>Call {find.phone}</a></div></div>
     </div></section>
-    <footer><div className="w"><span className="logo"/><div className="row"><a target="_blank" rel="noreferrer" href={wa}>WhatsApp</a><a href={tel}>{find.phone}</a>{find.email&&<a href={`mailto:${find.email}`}>{find.email}</a>}{/^https:\/\//.test(find.instagram)&&<a target="_blank" rel="noreferrer" href={find.instagram}>Instagram</a>}</div></div></footer>
+    <footer><div className="w"><span className="logo"/><div className="row"><a className="mini" target="_blank" rel="noreferrer" href={wa}><I n="chat"/>WhatsApp</a><a className="mini" href={tel}><I n="phone"/>{find.phone}</a>{find.email&&<a className="mini" href={`mailto:${find.email}`}><I n="mail"/>{find.email}</a>}{/^https:\/\//.test(find.instagram)&&<a className="mini" target="_blank" rel="noreferrer" href={find.instagram}><I n="camera"/>Instagram</a>}</div></div></footer>
     <div className={`bar${bar?' up':''}`} inert={bar?undefined:''}><a className="btn wa" target="_blank" rel="noreferrer" href={wa}>WhatsApp</a><button className="btn" onClick={()=>startBooking()}>Book your slot</button></div>
   </>
 }

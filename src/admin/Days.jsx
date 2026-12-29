@@ -5,7 +5,7 @@ import {addDays,at,dow,fmt,nowMins,today} from '../dates.js'
 import {STATUS,clientsOf,live,past,stateOf,stranded} from './bookings.js'
 import {Tag,Wa} from './Booking.jsx'
 import {Icon,useDesk} from './parts.jsx'
-const Row=({b,when,children})=>{const {openIt}=useDesk();return <div className="rowb"><button className="rb" onClick={()=>openIt(b)}><span className="when">{when==='day'?<>{fmt(b.day)}<b>{at(b.start)}</b></>:<b>{at(b.start)}</b>}</span><span className="who2"><b>{b.status==='blocked'?'Time off':b.name}</b>{b.status==='blocked'?b.note||(b.mins>=1440?'All day':`Until ${at(b.start+b.mins)}`):b.service}</span></button>{children??<Tag b={b}/>}</div>}
+const Row=({b,when,children})=>{const {openIt}=useDesk();return <div className="rowb"><button className="rb" onClick={()=>openIt(b)}><span className="when">{when==='day'?<>{fmt(b.day)}<b>{at(b.start)}</b></>:<b>{at(b.start)}</b>}</span><span className="who2"><b>{b.status==='blocked'?'Time off':b.name}</b>{b.status==='blocked'?b.note||(b.mins>=1440?'All day':`Until ${at(b.start+b.mins)}`):<>{b.service}{b.pictures?.length>0&&`, ${b.pictures.length} ${b.pictures.length===1?'picture':'pictures'}`}</>}</span></button>{children??<Tag b={b}/>}</div>}
 const Empty=({children})=><p className="empty">{children}</p>
 export function Today(){
   const {rows,save,openNew,openOff}=useDesk(),t=today(),tm=addDays(t,1),now=nowMins()

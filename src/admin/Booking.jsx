@@ -11,9 +11,10 @@ export const Wa=({b,kind,children,className='lnk'})=>{const {site}=useDesk();ret
 const DateIn=({label,value,onChange,...p})=><Field label={label}><input type="date" value={value} required onChange={e=>e.target.value&&onChange(e.target.value)} {...p}/></Field>
 const TimeIn=({label,value,onChange})=><Field label={label}><input type="time" step="900" value={toInput(value)} required onChange={e=>e.target.value&&onChange(fromInput(e.target.value))}/></Field>
 export function Details({b,onClose}){
-  const {save,say,site,openNew}=useDesk(),[e,setE]=useState({day:b.day,start:b.start,mins:b.mins,price:b.price,deposit:b.deposit,note:b.note}),[proof,setProof]=useState(null),[busy,setBusy]=useState(false)
+  const {save,say,site,openNew}=useDesk(),[e,setE]=useState({day:b.day,start:b.start,mins:b.mins,price:b.price,deposit:b.deposit,note:b.note}),[proof,setProof]=useState(null),[pics,setPics]=useState([]),[busy,setBusy]=useState(false)
   useEffect(()=>{setE({day:b.day,start:b.start,mins:b.mins,price:b.price,deposit:b.deposit,note:b.note})},[b.id])
   useEffect(()=>{if(!b.proof)return;let on=true;db.storage.from('proofs').createSignedUrl(b.proof,600).then(({data,error})=>on&&setProof(error?{error:error.message}:{url:data.signedUrl}));return()=>{on=false}},[b.proof])
+  useEffect(()=>{if(!b.pictures?.length)return;let on=true;db.storage.from('ideas').createSignedUrls(b.pictures,3600).then(({data})=>on&&setPics((data||[]).filter(p=>p.signedUrl)));return()=>{on=false}},[b.id])
   const run=async(v,done)=>{setBusy(true);const ok=await save(b.id,v,done);setBusy(false);return ok}
   const dirty=Object.keys(e).some(k=>e[k]!==b[k]),moved=e.day!==b.day||e.start!==b.start
   const nails=cleanDesign(b.design)
@@ -33,7 +34,7 @@ export function Details({b,onClose}){
       <button className="b ghost" onClick={()=>{onClose();openNew({name:b.name,phone:b.phone,service:b.service})}}>Book again</button>
     </div>
     <section><h3>Message {b.name.split(' ')[0]}</h3><div className="acts"><Wa b={b}>Open chat</Wa>{b.status==='confirmed'&&<><Wa b={b} kind="confirm">Send confirmation</Wa><Wa b={b} kind="remind">Send reminder</Wa><Wa b={b} kind="move">Send new time</Wa></>}{b.status==='cancelled'&&<Wa b={b} kind="cancel">Send cancellation</Wa>}<a className="lnk" href={`tel:${b.phone.replace(/[^\d+]/g,'')}`}>Call {b.phone}</a></div></section>
-    {(b.idea||photo||nails)&&<section><h3>What they want</h3>{nails&&<svg className="mynails" viewBox="0 0 336 250" role="img" aria-label="Their design, thumb to little finger" dangerouslySetInnerHTML={{__html:`<defs>${DEFS}</defs>${row(nails)}`}}/>}{photo&&<img className="want" src={photo} alt={look?.name||'Chosen look'}/>}{look&&<p><b>{look.name}</b></p>}{b.idea&&<p className="pre">{b.idea}</p>}</section>}
+    {(b.idea||photo||nails||b.pictures?.length>0)&&<section><h3>What they want</h3>{b.pictures?.length>0&&(pics.length?<div className="wants">{pics.map((p,i)=><a key={p.path||i} href={p.signedUrl} target="_blank" rel="noreferrer"><img src={p.signedUrl} alt={`Picture ${i+1} from the client, opens full size`}/></a>)}</div>:<p className="soft">Loading their pictures…</p>)}{nails&&<svg className="mynails" viewBox="0 0 336 250" role="img" aria-label="Their design, thumb to little finger" dangerouslySetInnerHTML={{__html:`<defs>${DEFS}</defs>${row(nails)}`}}/>}{photo&&<img className="want" src={photo} alt={look?.name||'Chosen look'}/>}{look&&<p><b>{look.name}</b></p>}{b.idea&&<p className="pre">{b.idea}</p>}</section>}
     <section><h3>Payment screenshot</h3>{!b.proof?<p className="soft">{b.paid?'Not needed. Paystack confirmed the payment.':'Not uploaded.'}</p>:proof?.error?<p>{proof.error}</p>:proof?<a href={proof.url} target="_blank" rel="noreferrer"><img className="receipt" src={proof.url} alt="Payment screenshot, opens full size"/></a>:<p className="soft">Loading…</p>}</section>
     <form onSubmit={async x=>{x.preventDefault();if(await run({...e,price:e.price??0,deposit:e.deposit??0},moved?'Booking moved':'Changes saved')&&moved)say('Moved. Use “Send new time” to let them know.')}}>
       <h3>Edit booking</h3>

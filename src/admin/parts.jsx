@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {db} from '../db.js'
 import {safePhoto} from '../site.js'
+import {shrink} from '../ui.jsx'
 export const Desk=createContext(null)
 export const useDesk=()=>useContext(Desk)
 export const setIn=(o,[k,...rest],v)=>{const c=Array.isArray(o)?[...o]:{...o};c[k]=rest.length?setIn(c[k]??{},rest,v):v;return c}
@@ -28,19 +29,13 @@ export const Num=({label,hint,value,onChange,...p})=>{
 export const Pick=({label,hint,value,onChange,options})=><Field label={label} hint={hint}><select value={value??''} onChange={e=>onChange(e.target.value)}>{options.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return <option key={v} value={v}>{t}</option>})}</select></Field>
 export const Toggle=({label,checked,onChange})=><label className="tog"><input type="checkbox" checked={!!checked} onChange={e=>onChange(e.target.checked)}/><i/><span>{label}</span></label>
 export const Chips=({label,all,value,onChange})=><fieldset className="chips"><legend>{label}</legend>{all.map(a=>{const on=value.includes(a);return <button type="button" key={a} aria-pressed={on} onClick={()=>(!on||value.length>1)&&onChange(all.filter(x=>x===a?!on:value.includes(x)))}>{a}</button>})}</fieldset>
-// shrink big phone photos before they go up, so the site stays fast
-async function shrink(file,png){
-  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas')
-  c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height)
-  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('That photo could not be read')),png?'image/png':'image/jpeg',.86))
-}
 export function Photo({label,hint,value,onChange,png}){
   const {say}=useDesk(),[busy,setBusy]=useState(false)
   const up=async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return
     setBusy(true)
     try{
-      const blob=await shrink(file,png),path=`${crypto.randomUUID()}.${png?'png':'jpg'}`
+      const blob=await shrink(file,{png}),path=`${crypto.randomUUID()}.${png?'png':'jpg'}`
       const {error}=await db.storage.from('site').upload(path,blob,{contentType:blob.type,cacheControl:'31536000'})
       if(error)throw error
       onChange(db.storage.from('site').getPublicUrl(path).data.publicUrl)
