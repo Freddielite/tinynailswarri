@@ -1,8 +1,17 @@
+import {useLayoutEffect} from 'react'
 import {SERVICES,PHONE,ADDRESS,naira,duration} from './data.js'
 const img=n=>`/img/${n}.jpg`
 const Book=({children='Book your slot'})=><a className="btn" href="#book">{children}</a>
 const tel=`tel:${PHONE.replace(/ /g,'')}`
 export default function Home(){
+  useLayoutEffect(()=>{
+    if(!window.IntersectionObserver||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const io=new IntersectionObserver(entries=>entries.filter(e=>e.isIntersecting).forEach((e,i)=>{
+      e.target.style.animationDelay=`${i*110}ms`;e.target.classList.add('in');io.unobserve(e.target)
+    }),{threshold:.15})
+    document.querySelectorAll('section:not(.hero) h2, .gallery img, .wall').forEach(el=>{el.classList.add('reveal');io.observe(el)})
+    return()=>io.disconnect()
+  },[])
   return <>
     <div className="blush">
       <header className="wrap nav">
