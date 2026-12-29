@@ -18,6 +18,7 @@ export default function Builder({S,setS}){
   const only=(all,on)=>all.filter(k=>on.includes(k))
   const svg=useRef(null),drawing=useRef(null),drag=useRef(null),file=useRef(null)
   const [photo,setPhoto]=useState(null),[ask,setAsk]=useState(false),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[share,setShare]=useState(null)
+  const [compare,setCompare]=useState(false),cutAt=useRef(270),sweep=useRef(0)
   useEffect(()=>{
     const d=drawing.current=createHand(svg.current,S)
     // the first coat goes on when the hand scrolls into view
@@ -29,6 +30,18 @@ export default function Builder({S,setS}){
   useEffect(()=>{drawing.current.seat(photo)},[photo])
   // the salon changed its colours (seen in the admin preview)
   useEffect(()=>{drawing.current.repaint()},[o.colors])
+  // before and after: the nails only show to the right of the line
+  const slide=x=>{x=cutAt.current=Math.max(20,Math.min(520,x));const s=svg.current,bar=s.querySelector('#bar'),v=Math.round((x-20)/5);s.querySelector('#cut rect').setAttribute('x',x);bar.setAttribute('transform',`translate(${x} 0)`);bar.setAttribute('aria-valuenow',v);bar.setAttribute('aria-valuetext',`${100-v}% after`)}
+  useEffect(()=>{
+    const s=svg.current,set=s.querySelector('#set'),bar=s.querySelector('#bar')
+    if(!compare){set.removeAttribute('clip-path');bar.removeAttribute('tabindex');return}
+    set.setAttribute('clip-path','url(#cut)');bar.setAttribute('tabindex','0')
+    if(calm)slide(270)
+    else{ // slide across once so it is clear what the line does
+      const t0=performance.now(),f=t=>{const k=Math.max(0,Math.min(1,(t-t0)/1700)),e=k*k*(3-2*k);slide(k<.7?520-500*Math.sin(Math.min(1,k/.7)*Math.PI/2)**2:20+250*(1-(1-(k-.7)/.3)**3));if(e<1)sweep.current=requestAnimationFrame(f)};slide(520);sweep.current=requestAnimationFrame(f)
+    }
+    return()=>cancelAnimationFrame(sweep.current)
+  },[compare])
   const one=S.nails[Math.max(0,S.target)],base=BASES.find(b=>b.name===S.base)||BASES[0],extra=extrasFor(site,S)
   const paint=(k,v)=>setS({...S,nails:S.nails.map((n,i)=>S.target<0||S.target===i?{...n,[k]:v}:n)})
   const same=k=>S.target>=0||S.nails.every(n=>n[k]===one[k])
@@ -41,14 +54,14 @@ export default function Builder({S,setS}){
   const hit=(X,Y)=>{let best=null,far=30;svg.current.querySelectorAll('.nail').forEach((g,i)=>{const r=g.querySelector('.ring').getBoundingClientRect(),d=Math.hypot(Math.max(r.left-X,0,X-r.right),Math.max(r.top-Y,0,Y-r.bottom))+Math.hypot(X-(r.left+r.right)/2,Y-(r.top+r.bottom)/2)*.02;if(d<far){far=d;best=i}});return best}
   useEffect(()=>{
     // stop the page scrolling away with a nail; touches elsewhere on the photo still scroll
-    if(!photo)return
+    if(!photo||compare)return
     const el=svg.current,f=e=>{if(e.touches.length===1&&hit(e.touches[0].clientX,e.touches[0].clientY)!==null)e.preventDefault()}
     el.addEventListener('touchstart',f,{passive:false});return()=>el.removeEventListener('touchstart',f)
-  },[!!photo])
+  },[!!photo,compare])
   const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current.getScreenCTM().inverse())
-  const down=e=>{const i=photo?hit(e.clientX,e.clientY):null;if(i===null)return;e.preventDefault();svg.current.setPointerCapture(e.pointerId);const p=point(e);drag.current={i,x:p.x,y:p.y,far:0}}
-  const move=e=>{const d=drag.current;if(!d)return;const p=point(e),dx=p.x-d.x,dy=p.y-d.y;d.x=p.x;d.y=p.y;d.far+=Math.hypot(dx,dy);setNote('');nudge(q=>({...q,x:Math.max(30,Math.min(510,q.x+dx)),y:Math.max(24,Math.min(580,q.y+dy))}),d.i)}
-  const up=()=>{const d=drag.current;drag.current=null;if(d&&(d.far<5||S.target!==d.i))setS({...S,target:d.far<5&&S.target===d.i?-1:d.i})}
+  const down=e=>{if(compare){cancelAnimationFrame(sweep.current);svg.current.setPointerCapture(e.pointerId);drag.current={cut:true};slide(point(e).x);return}const i=photo?hit(e.clientX,e.clientY):null;if(i===null)return;e.preventDefault();svg.current.setPointerCapture(e.pointerId);const p=point(e);drag.current={i,x:p.x,y:p.y,far:0}}
+  const move=e=>{const d=drag.current;if(!d)return;const p=point(e);if(d.cut)return slide(p.x);const dx=p.x-d.x,dy=p.y-d.y;d.x=p.x;d.y=p.y;d.far+=Math.hypot(dx,dy);setNote('');nudge(q=>({...q,x:Math.max(30,Math.min(510,q.x+dx)),y:Math.max(24,Math.min(580,q.y+dy))}),d.i)}
+  const up=()=>{const d=drag.current;drag.current=null;if(d&&!d.cut&&(d.far<5||S.target!==d.i))setS({...S,target:d.far<5&&S.target===d.i?-1:d.i})}
   const choose=async e=>{
     const f=e.target.files[0];e.target.value='';if(!f)return
     setBusy(true)
@@ -71,12 +84,13 @@ export default function Builder({S,setS}){
   return <div className="lab">
     <div className="stage">
       <div className="who"><span role="status">{S.target<0?'All nails':`${NAMES[S.target]} only`}</span>{S.target>=0&&<button onClick={()=>setS({...S,target:-1})}>Back to all</button>}</div>
-      <div className="frame"><svg id="hand" className={photo?'mine':''} ref={svg} viewBox="20 4 500 594" preserveAspectRatio={photo?'xMidYMid meet':'xMidYMax meet'} role="group" aria-label="Your nail set on a hand" onClick={photo?undefined:pick} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null}}
-        onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
-      <div className="tools">{photo?<>
+      <div className="frame"><svg id="hand" className={photo?compare?'mine compare':'mine':''} ref={svg} viewBox="20 4 500 594" preserveAspectRatio={photo?'xMidYMid meet':'xMidYMax meet'} role="group" aria-label="Your nail set on a hand" onClick={photo?undefined:pick} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null}}
+        onKeyDown={e=>{if(compare){const w={ArrowLeft:-25,ArrowDown:-25,ArrowRight:25,ArrowUp:25}[e.key];if(w){e.preventDefault();cancelAnimationFrame(sweep.current);slide(cutAt.current+w)}return}if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
+      {compare&&<><b className="ab">Before</b><b className="ab af">After</b></>}
+      <div className="tools">{compare?<button className="wide main" onClick={()=>setCompare(false)}>Done</button>:photo?<>
         <button aria-label="Smaller nails" onClick={()=>nudge(q=>({...q,k:q.k*.94}))}>−</button><button aria-label="Bigger nails" onClick={()=>nudge(q=>({...q,k:q.k*1.06}))}>+</button>
         <><button aria-label="Turn left" onClick={()=>nudge(q=>({...q,a:q.a-4}))}>↺</button><button aria-label="Turn right" onClick={()=>nudge(q=>({...q,a:q.a+4}))}>↻</button></>
-        <button className="wide" onClick={back}>Reset</button><button className="wide" onClick={()=>{setPhoto(null);setNote('')}}>Use model</button>{S.target>=0&&<button className="wide" onClick={()=>setS({...S,target:-1})}>Select all</button>}</>:<button className="wide main" onClick={()=>setAsk(true)}>Try it on my hand</button>}</div></div>
+        <button className="wide main" onClick={()=>{setNote('');setCompare(true)}}>Before and after</button><button className="wide" onClick={back}>Reset</button><button className="wide" onClick={()=>{setPhoto(null);setNote('')}}>Use model</button>{S.target>=0&&<button className="wide" onClick={()=>setS({...S,target:-1})}>Select all</button>}</>:<button className="wide main" onClick={()=>setAsk(true)}>Try it on my hand</button>}</div></div>
       {note&&<p className="tip" role="status">{note}</p>}
     </div>
     <div>

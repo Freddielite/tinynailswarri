@@ -24,7 +24,7 @@ export const DEFS=`
 // One AI-generated hand photo in four skin tones, lined up exactly, each covering x 20 to 520 and y 0 to 600.
 const photo=tone=>`/img/hand-${tone.toLowerCase()}.webp`
 const skin=tone=>`<image class="skin" href="${photo(tone)}" x="20" y="0" width="500" height="600"/>`
-export const HAND=`<defs>${DEFS}</defs><g id="skins"></g>${F.map(([x,y,k,,a],i)=>`<g class="nail" data-i="${i}" tabindex="0" role="button" transform="translate(${x} ${y}) rotate(${a}) scale(${k})"></g>`).join('')}`;
+export const HAND=`<defs>${DEFS}</defs><g id="skins"></g><clipPath id="cut"><rect x="270" y="-60" width="900" height="760"/></clipPath><g id="set">${F.map(([x,y,k,,a],i)=>`<g class="nail" data-i="${i}" tabindex="0" role="button" transform="translate(${x} ${y}) rotate(${a}) scale(${k})"></g>`).join('')}</g><g id="bar" role="slider" aria-label="Before and after" aria-valuemin="0" aria-valuemax="100"><path d="M0 0V604" stroke="#fff" stroke-width="3"/><circle cy="470" r="25" fill="#fff"/><path d="m-6-7-7 7 7 7M6-7l7 7-7 7" transform="translate(0 470)" fill="none" stroke="#18332a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 
 const nw=i=>F[i][3]/2*.7, cut=i=>F[i][3]/2*1.86;
 export const outline=(i,p)=>{const n=nw(i),c=cut(i),e=p.e*n*(i?1:.8),t=p.t*n,r=p.t>.3?Math.min(t,6):0;return `M0 ${c}C${n*.72} ${c} ${n} ${c-n*.4} ${n} ${c-n}L${n*1.02} 0C${n*1.02} ${-e*p.a} ${p.x*n} ${-e*p.b} ${t} ${-e+r}Q${t} ${-e} ${t-r} ${-e}L${r-t} ${-e}Q${-t} ${-e} ${-t} ${-e+r}C${-p.x*n} ${-e*p.b} ${-n*1.02} ${-e*p.a} ${-n*1.02} 0L${-n} ${c-n}C${-n} ${c-n*.4} ${-n*.72} ${c} 0 ${c}Z`};

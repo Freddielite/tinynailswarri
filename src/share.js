@@ -11,7 +11,8 @@ const load=src=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymo
 const inline=async url=>{if(url.startsWith('data:'))return url;const b=await (await fetch(url)).blob();return new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}
 // a 4:5 picture with the design, its name and the salon's address
 export async function picture(svg,S,site){
-  const s=svg.cloneNode(true);s.querySelectorAll('.ring').forEach(e=>e.remove())
+  const s=svg.cloneNode(true);s.querySelectorAll('.ring,#bar').forEach(e=>e.remove())
+  s.querySelector('#set')?.removeAttribute('clip-path')
   const imgs=[...s.querySelectorAll('#skins image')];imgs.slice(0,-1).forEach(e=>e.remove());const last=imgs.at(-1);last?.setAttribute('href',await inline(last.getAttribute('href')))
   s.querySelectorAll('.coat:not(:last-of-type)').forEach(e=>e.nextElementSibling?.classList.contains('coat')&&e.remove())
   s.setAttribute('xmlns','http://www.w3.org/2000/svg');s.setAttribute('width',1000);s.setAttribute('height',1188);s.removeAttribute('style')
