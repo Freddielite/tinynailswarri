@@ -3,6 +3,9 @@ export const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
 export const SHAPES={Square:{a:.3,b:.7,x:1,t:.96},Coffin:{a:.12,b:.6,x:.8,t:.5},Almond:{a:.55,b:1,x:.56,t:.02},Stiletto:{a:.34,b:.74,x:.36,t:.01},Round:{a:.5,b:1,x:.92,t:.12}};
 export const LEN={Short:.55,Medium:1.35,Long:2.45,'Extra long':3.5};
 export const COLORS={'Baby blue':'#8db8ee','Cherry red':'#b4141c',Tangerine:'#ff5b1f','Hot pink':'#e4317f','Nude pink':'#dd9a90',White:'#fbf6f2',Lilac:'#b59ae0','Wall green':'#4f8a6d',Chocolate:'#59301f',Black:'#1b1616'};
+const FIRST={...COLORS};
+export const setPalette=list=>{for(const k in COLORS)delete COLORS[k];list.forEach(c=>{COLORS[c.name]=c.hex})};
+const hex=name=>COLORS[name]||FIRST[name]||'#dd9a90';
 export const DESIGNS={Plain:'',French:'French tips',Ombré:'ombré',Leopard:'leopard print','3D flowers':'3D flowers',Charms:'gold charms'};
 export const FINISH=['Glossy','Matte','Chrome'];
 export const SKIN={Deep:['#54301f','#2c150c','#8b5a41'],Rich:['#7a4a31','#472415','#b07a5a'],Warm:['#a56c49','#6b3d25','#d19a74'],Light:['#dca886','#a87051','#f5cfb4']};
@@ -34,7 +37,7 @@ export const outline=(i,p)=>{const n=nw(i),c=cut(i),e=p.e*n*(i?1:.8),r=Math.min(
 const flower=(x,y,r,col,rot)=>`<g transform="translate(${x} ${y}) rotate(${rot})"><g fill="#0004" transform="translate(1.5 2.5)">${[0,72,144,216,288].map(a=>`<ellipse cy="${-r*.62}" rx="${r*.45}" ry="${r*.56}" transform="rotate(${a})"/>`).join('')}</g><g fill="${col}">${[0,72,144,216,288].map(a=>`<ellipse cy="${-r*.62}" rx="${r*.45}" ry="${r*.56}" transform="rotate(${a})"/>`).join('')}</g><g fill="#fff" opacity=".6">${[0,72,144,216,288].map(a=>`<ellipse cy="${-r*.8}" rx="${r*.18}" ry="${r*.24}" transform="rotate(${a})"/>`).join('')}</g><circle r="${r*.24}" fill="#eef1f4" stroke="#8c949c" stroke-width=".7"/></g>`;
 const mix=(c,t,k)=>`color-mix(in srgb,${c},${t} ${k}%)`;
 let uid=0;
-export const coat=(S,i,p)=>{const {color,design}=S.nails[i],c=COLORS[color],n=nw(i),C=cut(i),e=p.e*n*(i?1:.8),H=C+e,id='n'+(uid++);
+export const coat=(S,i,p)=>{const {color,design}=S.nails[i],c=hex(color),n=nw(i),C=cut(i),e=p.e*n*(i?1:.8),H=C+e,id='n'+(uid++);
  const y=k=>C-H*k,box=`x="${-n*1.2}" y="${-e-4}" width="${n*2.4}" height="${H+8}"`;
  let a=`<rect ${box} fill="${design==='Plain'||design==='Leopard'||design==='Charms'?c:color==='Nude pink'?'#f0c4ba':NUDE}"/>`,top='';
  const smile=k=>`<path d="M${-n*1.2} ${y(k-.1)}Q0 ${y(k+.12)} ${n*1.2} ${y(k-.1)}V${-e-5}H${-n*1.2}Z" fill="${c}"/>`;

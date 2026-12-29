@@ -1,15 +1,17 @@
 import {useEffect,useRef} from 'react'
 import {SHAPES,LEN,COLORS,DESIGNS,FINISH,SKIN,NAMES,HAND,calm,createHand,outline,words,isExtra} from './nails.js'
-import {SERVICES,naira,duration} from './data.js'
+import {naira,duration} from './data.js'
+import {useSite} from './site.js'
 import {startBooking} from './visit.js'
-const BASES=SERVICES.flatMap(g=>g[1]).filter(s=>['Acrylic nails','Gel X nails','BIAB nails'].includes(s.name))
 const any=a=>a[Math.floor(Math.random()*a.length)]
 const hand={__html:HAND}
-const random=S=>{
-  const look=()=>({color:any(Object.keys(COLORS)),design:any(Object.keys(DESIGNS))}),main=look(),accent=look(),k=1+Math.floor(Math.random()*4)
-  return{...S,shape:any(Object.keys(SHAPES)),len:any(Object.keys(LEN)),finish:any(FINISH),target:-1,nails:NAMES.map((_,i)=>i===k?accent:main)}
+const random=(S,o)=>{
+  const look=()=>({color:any(Object.keys(COLORS)),design:any(o.designs)}),main=look(),accent=look(),k=1+Math.floor(Math.random()*4)
+  return{...S,shape:any(o.shapes),len:any(o.lengths),finish:any(o.finishes),target:-1,nails:NAMES.map((_,i)=>i===k?accent:main)}
 }
 export default function Builder({S,setS}){
+  const {builder:o,services}=useSite(),BASES=services.filter(s=>s.builder)
+  const only=(all,on)=>all.filter(k=>on.includes(k))
   const svg=useRef(null),drawing=useRef(null)
   useEffect(()=>{
     const d=drawing.current=createHand(svg.current,S)
@@ -19,7 +21,9 @@ export default function Builder({S,setS}){
     return()=>{io.disconnect();d.stop()}
   },[])
   useEffect(()=>{drawing.current.update(S)},[S])
-  const one=S.nails[Math.max(0,S.target)],base=BASES.find(b=>b.name===S.base)
+  // the salon changed its colours (seen in the admin preview)
+  useEffect(()=>{drawing.current.repaint()},[o.colors])
+  const one=S.nails[Math.max(0,S.target)],base=BASES.find(b=>b.name===S.base)||BASES[0]
   const paint=(k,v)=>setS({...S,nails:S.nails.map((n,i)=>S.target<0||S.target===i?{...n,[k]:v}:n)})
   const same=k=>S.target>=0||S.nails.every(n=>n[k]===one[k])
   const pick=e=>{const g=e.target.closest('.nail');if(g){const i=+g.dataset.i;setS({...S,target:S.target===i?-1:i})}}
@@ -34,14 +38,14 @@ export default function Builder({S,setS}){
       <svg id="hand" ref={svg} viewBox="-60 20 690 760" role="group" aria-label="Your nail set on a hand" onClick={pick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
     </div>
     <div>
-      {Opts('Shape',Object.keys(SHAPES),S.shape,put('shape'),{kind:'shape'})}
-      {Opts('Length',Object.keys(LEN),S.len,put('len'))}
+      {Opts('Shape',only(Object.keys(SHAPES),o.shapes),S.shape,put('shape'),{kind:'shape'})}
+      {Opts('Length',only(Object.keys(LEN),o.lengths),S.len,put('len'))}
       {Opts('Colour',Object.keys(COLORS),same('color')&&one.color,v=>paint('color',v),{kind:'sw',swatch:v=>COLORS[v]})}
-      {Opts('Design',Object.keys(DESIGNS),same('design')&&one.design,v=>paint('design',v))}
-      <div className="two">{Opts('Finish',FINISH,S.finish,put('finish'))}{Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v][0]})}</div>
-      {Opts('Type of set',BASES.map(b=>b.name),S.base,put('base'))}
-      <div className="sum"><h3>{words(S)}</h3><p>{base.name} start at {naira(base.price)} and take about {duration(base.mins)}.{isExtra(S)&&' Your length or art work will cost extra.'}</p>
-        <div className="row"><button className="btn" onClick={()=>startBooking({service:S.base,design:S})}>Book this set</button><button className="txt" onClick={()=>setS(random(S))}>Surprise me</button></div></div>
+      {Opts('Design',only(Object.keys(DESIGNS),o.designs),same('design')&&one.design,v=>paint('design',v))}
+      <div className="two">{Opts('Finish',only(FINISH,o.finishes),S.finish,put('finish'))}{Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v][0]})}</div>
+      {BASES.length>1&&Opts('Type of set',BASES.map(b=>b.name),base.name,put('base'))}
+      <div className="sum"><h3>{words(S)}</h3><p>{base&&<>{base.name} start at {naira(base.price)} and take about {duration(base.mins)}.</>}{isExtra(S)&&' Your length or art work will cost extra.'}</p>
+        <div className="row"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="txt" onClick={()=>setS(random(S,o))}>Surprise me</button></div></div>
     </div>
   </div>
 }

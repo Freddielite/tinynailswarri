@@ -5,6 +5,6 @@ export const startBooking=({service,look,design}={})=>{set('service',service);se
 export const chosen=()=>{
   let design=null;try{design=JSON.parse(get('design'))}catch{}
   const look=get('look')
-  return{service:get('service'),look:/^w[1-7]$/.test(look)?look:'',design}
+  return{service:get('service'),look:look||'',design}
 }
 export const forget=()=>{set('look');set('design')}
