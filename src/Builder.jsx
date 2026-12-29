@@ -35,14 +35,14 @@ export default function Builder({S,setS}){
   return <div className="lab">
     <div className="stage">
       <div className="who"><span role="status">{S.target<0?'All nails':`${NAMES[S.target]} only`}</span>{S.target>=0&&<button onClick={()=>setS({...S,target:-1})}>Back to all</button>}</div>
-      <svg id="hand" ref={svg} viewBox="-60 20 690 760" role="group" aria-label="Your nail set on a hand" onClick={pick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
+      <svg id="hand" ref={svg} viewBox="20 4 500 594" preserveAspectRatio="xMidYMax meet" role="group" aria-label="Your nail set on a hand" onClick={pick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}} dangerouslySetInnerHTML={hand}/>
     </div>
     <div>
       {Opts('Shape',only(Object.keys(SHAPES),o.shapes),S.shape,put('shape'),{kind:'shape'})}
       {Opts('Length',only(Object.keys(LEN),o.lengths),S.len,put('len'))}
       {Opts('Colour',Object.keys(COLORS),same('color')&&one.color,v=>paint('color',v),{kind:'sw',swatch:v=>COLORS[v]})}
       {Opts('Design',only(Object.keys(DESIGNS),o.designs),same('design')&&one.design,v=>paint('design',v))}
-      <div className="two">{Opts('Finish',only(FINISH,o.finishes),S.finish,put('finish'))}{Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v][0]})}</div>
+      <div className="two">{Opts('Finish',only(FINISH,o.finishes),S.finish,put('finish'))}{Opts('Skin tone',Object.keys(SKIN),S.skin,put('skin'),{kind:'sw',swatch:v=>SKIN[v]})}</div>
       {BASES.length>1&&Opts('Type of set',BASES.map(b=>b.name),base.name,put('base'))}
       <div className="sum"><h3>{words(S)}</h3><p>{base&&<>{base.name} start at {naira(base.price)} and take about {duration(base.mins)}.</>}{isExtra(S)&&' Your length or art work will cost extra.'}</p>
         <div className="row"><button className="btn" onClick={()=>startBooking({service:base?.name,design:S})}>Book this set</button><button className="txt" onClick={()=>setS(random(S,o))}>Surprise me</button></div></div>
