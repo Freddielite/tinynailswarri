@@ -42,7 +42,33 @@ export function Settings(){
     <section className="card"><h2>Contact</h2><Text label="Phone number" value={d.find.phone} onChange={set('find','phone')}/><Text label="WhatsApp number" hint="With country code and no plus, like 2347052123128." inputMode="numeric" value={d.find.whatsapp} onChange={set('find','whatsapp')}/><Text label="Email" type="email" value={d.find.email} onChange={set('find','email')}/><Text label="Instagram link" placeholder="https://instagram.com/yourname" value={d.find.instagram} onChange={set('find','instagram')}/><Text area={2} label="Address" value={d.find.address} onChange={set('find','address')}/><Text label="Place name for directions" hint="What Google Maps should search for." value={d.find.map} onChange={set('find','map')}/></section>
     <section className="card"><h2>WhatsApp messages</h2><p className="soft">You can use {'{name} {service} {date} {time} {address} {price} {deposit} {balance}'}.</p>{[['confirm','Confirmation'],['remind','Reminder'],['move','New time'],['cancel','Cancellation']].map(([k,n])=><Text key={k} area label={n} value={d.messages[k]} onChange={set('messages',k)}/>)}</section>
     <section className="card"><h2>Your login</h2><p className="soft">Signed in as {user.email}</p><form onSubmit={async e=>{e.preventDefault();const {error}=await db.auth.updateUser({password:pw});say(error?error.message:'Password changed',!!error);if(!error)setPw('')}}><Field label="New password"><input type="password" autoComplete="new-password" minLength={10} required value={pw} onChange={e=>setPw(e.target.value)}/></Field><button className="b ghost" disabled={pw.length<10}>Change password</button></form></section>
+    <TwoStep/>
   </div></div></>
+}
+// a code from a phone app on top of the password
+function TwoStep(){
+  const {say}=useDesk(),[list,setList]=useState(null),[add,setAdd]=useState(null),[code,setCode]=useState(''),[busy,setBusy]=useState(false)
+  const load=()=>db.auth.mfa.listFactors().then(({data,error})=>{if(error)say(error.message,true);setList(data?.all||[])})
+  useEffect(()=>{load()},[])
+  const on=list?.filter(f=>f.status==='verified')||[]
+  const start=async()=>{
+    setBusy(true)
+    for(const f of list.filter(f=>f.status!=='verified'))await db.auth.mfa.unenroll({factorId:f.id})
+    const {data,error}=await db.auth.mfa.enroll({factorType:'totp',issuer:'Tiny Nails',friendlyName:`Phone ${Date.now()}`})
+    setBusy(false);error?say(error.message,true):(setCode(''),setAdd(data))
+  }
+  const finish=async e=>{
+    e.preventDefault();setBusy(true);const {error}=await db.auth.mfa.challengeAndVerify({factorId:add.id,code});setBusy(false)
+    if(error)return say(error.code==='mfa_verification_failed'?'That code is not right. Try the next one.':error.message,true)
+    setAdd(null);say('Two-step login is on');load()
+  }
+  const remove=async id=>{const {error}=await db.auth.mfa.unenroll({factorId:id});if(error)return say(error.message,true);await db.auth.refreshSession();say('Phone removed');load()}
+  return <section className="card"><h2>Two-step login</h2>
+    {!list?<p className="soft">Checking…</p>:on.length?<p className="state on">On. Signing in needs your password and a code from your phone.</p>:<p className="state">Off. Anyone with your password can sign in.</p>}
+    {on.map((f,i)=><div className="between" key={f.id}><span>Phone {i+1}, added {new Date(f.created_at).toLocaleDateString('en-GB')}</span><Sure className="lnk" onYes={()=>remove(f.id)}>Remove</Sure></div>)}
+    {add?<form onSubmit={finish}><p className="soft">Scan this with Google Authenticator or a similar app, then type the 6 numbers it shows.</p><img src={add.totp.qr_code} alt="QR code for your authenticator app" width="180" height="180" style={{background:'#fff',padding:8}}/><p className="soft">Cannot scan? Type this key into the app: <b style={{wordBreak:'break-all'}}>{add.totp.secret}</b></p><Field label="Code"><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></Field><div className="acts"><button className="b" disabled={busy||code.length<6}>Turn on</button><button type="button" className="b ghost" onClick={()=>setAdd(null)}>Cancel</button></div></form>
+    :list&&<><button className="b ghost" disabled={busy} onClick={start}>{on.length?'Add another phone':'Set up two-step login'}</button>{on.length===1&&<p className="soft">Add a second phone so you can still sign in if you lose this one.</p>}</>}
+  </section>
 }
 // what the server has been given; it never sends a key back
 const useStatus=()=>{const [s,setS]=useState(null);useEffect(()=>{fetch('/api/status').then(r=>r.ok?r.json():{}).then(setS,()=>setS({}))},[]);return s}

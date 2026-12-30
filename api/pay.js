@@ -1,10 +1,11 @@
-import {db,isId,json,paystack,readJson,ready} from './_lib.js'
+import {db,isId,json,paystack,readJson,ready,slow,tooMany} from './_lib.js'
 // starts a deposit payment; the amount comes from the booking, never from the browser
 export async function POST(request){
   const {id}=await readJson(request)
   if(!ready.pay)return json({error:'Online payment is not available. Please pay by transfer.'},503)
   if(!isId(id))return json({error:'Booking not found'},404)
   try{
+    if(await tooMany(request,'pay',15,600))return slow()
     await db().rpc('expire_holds')
     const [{data:b},{data:site}]=await Promise.all([db().from('bookings').select('id,status,deposit,paid,name,phone,service,proof').eq('id',id).maybeSingle(),db().from('site').select('content').eq('id',1).maybeSingle()])
     if(!b||!site?.content?.booking?.online)return json({error:'Online payment is not available. Please pay by transfer.'},404)

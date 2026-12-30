@@ -1,1 +1,42 @@
-{"headers":[{"source":"/hands/(.*)","headers":[{"key":"cache-control","value":"public, max-age=2592000"}]}]}
+{
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "content-security-policy",
+          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "x-frame-options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "x-content-type-options",
+          "value": "nosniff"
+        },
+        {
+          "key": "referrer-policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "permissions-policy",
+          "value": "microphone=(), geolocation=(), payment=()"
+        },
+        {
+          "key": "strict-transport-security",
+          "value": "max-age=63072000; includeSubDomains"
+        }
+      ]
+    },
+    {
+      "source": "/hands/(.*)",
+      "headers": [
+        {
+          "key": "cache-control",
+          "value": "public, max-age=2592000"
+        }
+      ]
+    }
+  ]
+}

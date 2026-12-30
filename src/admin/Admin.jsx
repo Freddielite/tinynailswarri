@@ -13,16 +13,34 @@ import './admin.css'
 const TABS=[['today','Today','today',Today],['calendar','Calendar','calendar',Calendar],['bookings','Bookings','list',Bookings],['clients','Clients','people',Clients],['website','Website','site',Website],['services','Services','tag',Services],['settings','Settings','gear',Settings]]
 const Logo=()=><span className="alogo" role="img" aria-label="Tiny Nails"/>
 export default function Admin(){
-  const [user,setUser]=useState(undefined),[admin,setAdmin]=useState(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
+  const [user,setUser]=useState(undefined),[admin,setAdmin]=useState(null),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[step2,setStep2]=useState(false),[again,setAgain]=useState(0)
   useEffect(()=>{if(!db)return;const {data}=db.auth.onAuthStateChange((_,s)=>setUser(u=>u?.id===s?.user?.id&&u!==undefined?u:s?.user||null));return()=>data.subscription.unsubscribe()},[])
-  useEffect(()=>{if(!user)return setAdmin(null);let on=true;setTimeout(()=>db.rpc('is_admin').then(({data,error})=>{if(on){setAdmin(!error&&!!data);if(error)setErr(error.message)}}),0);return()=>{on=false}},[user])
+  useEffect(()=>{if(!user){setStep2(false);return setAdmin(null)}let on=true;setTimeout(async()=>{
+    const {data:l}=await db.auth.mfa.getAuthenticatorAssuranceLevel()
+    if(!on)return
+    if(l?.nextLevel==='aal2'&&l.currentLevel!=='aal2')return setStep2(true)
+    const {data,error}=await db.rpc('is_admin');if(on){setStep2(false);setAdmin(!error&&!!data);if(error)setErr(error.message)}
+  },0);return()=>{on=false}},[user,again])
   if(!db)return <main className="adm gate"><Logo/><h1>Almost there</h1><p>Add the Supabase keys to use this page.</p></main>
+  if(user&&step2)return <CodeStep onDone={()=>setAgain(n=>n+1)}/>
   if(user===undefined||(user&&admin===null))return <main className="adm gate"><Logo/></main>
   if(!user)return <main className="adm gate"><form onSubmit={async e=>{e.preventDefault();const f=e.target;setBusy(true);setErr('');const {error}=await db.auth.signInWithPassword({email:f.email.value,password:f.password.value});setBusy(false);if(error)setErr(error.message==='Invalid login credentials'?'That email and password do not match.':error.message)}}>
     <Logo/><h1>Sign in</h1><label className="f"><span>Email</span><input name="email" type="email" autoComplete="username" required/></label><label className="f"><span>Password</span><input name="password" type="password" autoComplete="current-password" required/></label><button className="b" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><p role="alert" className="warn">{err}</p><a className="lnk" href="#top">Back to the website</a></form></main>
   if(!admin)return <main className="adm gate"><Logo/><h1>No access</h1><p>{user.email} is not an admin of this site. {err}</p><button className="b" onClick={()=>db.auth.signOut()}>Sign out</button></main>
   return <Shell user={user}/>
 }
+// the second step, for admins who added an authenticator app
+function CodeStep({onDone}){
+  const [err,setErr]=useState(''),[busy,setBusy]=useState(false)
+  const go=async e=>{
+    e.preventDefault();const code=e.target.code.value.replace(/\D/g,'');setBusy(true);setErr('')
+    const {data,error}=await db.auth.mfa.listFactors(),r=error||!data.totp.length?{error:error||new Error('No authenticator app found')}:await tryCode(data.totp,code)
+    setBusy(false);r.error?setErr(r.error.code==='mfa_verification_failed'?'That code is not right. Wait for a new one and try again.':r.error.message):onDone()
+  }
+  return <main className="adm gate"><form onSubmit={go}><Logo/><h1>Enter your code</h1><p>Open your authenticator app and type the 6 numbers for Tiny Nails.</p><label className="f"><span>Code</span><input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus required/></label><button className="b" disabled={busy}>{busy?'Checking…':'Continue'}</button><p role="alert" className="warn">{err}</p><button type="button" className="lnk" onClick={()=>db.auth.signOut()}>Sign out</button></form></main>
+}
+// an admin can have the app on two phones, so any of them will do
+async function tryCode(factors,code){let r;for(const f of factors){r=await db.auth.mfa.challengeAndVerify({factorId:f.id,code});if(!r.error)break}return r}
 const problems=d=>{
   const p=[]
   if(d.booking.hours.some(h=>h&&h[1]<=h[0]))p.push('A closing time is before its opening time.')

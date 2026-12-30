@@ -36,9 +36,21 @@ export async function isAdmin(request){
   if(!token)return false
   const {data}=await db().auth.getUser(token)
   if(!data?.user)return false
+  // with an authenticator app added, the session must have passed the second step (getUser has checked the token)
+  const {aal}=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
+  if(aal!=='aal2'&&data.user.factors?.some(f=>f.status==='verified'))return false
   const {data:row}=await db().from('admins').select('user_id').eq('user_id',data.user.id).maybeSingle()
   return!!row
 }
+// true when this visitor has used `name` too often; a fault here never blocks a real client
+export async function tooMany(request,name,max,secs){
+  const ip=request.headers.get('x-real-ip')||(request.headers.get('x-forwarded-for')||'').split(',')[0].trim()
+  if(!ip)return false
+  const {data,error}=await db().rpc('allow_hit',{p_key:`${name}:${ip}`,p_max:max,p_secs:secs})
+  if(error)console.error('rate limit',error.message)
+  return data===false
+}
+export const slow=()=>json({error:'Too many tries. Please wait a few minutes.'},429)
 // ask Paystack itself what happened; never trust what the browser or a message says
 export async function settle(ref){
   const {data:pay}=await db().from('payments').select('ref,amount').eq('ref',ref).maybeSingle()

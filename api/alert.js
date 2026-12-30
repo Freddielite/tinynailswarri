@@ -1,4 +1,4 @@
-import {alertTo,db,email,isAdmin,isId,json,naira,readJson,ready} from './_lib.js'
+import {alertTo,db,email,isAdmin,isId,json,naira,readJson,ready,slow,tooMany} from './_lib.js'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 const at=m=>`${Math.floor(m/60)%12||12}${m%60?':'+String(m%60).padStart(2,'0'):''}${m<720?'am':'pm'}`
 const TITLE={booking:b=>`New booking: ${b.name}, ${when(b)}`,proof:b=>`${b.name} sent a payment screenshot`,paid:b=>b.status==='confirmed'?`${b.name} paid ${naira(b.paid)}, booking confirmed`:`${b.name} paid, but the slot needs you`}
@@ -17,6 +17,7 @@ export async function POST(request){
   try{
     if(b.test){
       if(!await isAdmin(request))return json({error:'Sign in first'},401)
+      if(await tooMany(request,'test-alert',5,3600))return slow()
       const to=await alertTo()
       await email(to,'Your Tiny Nails alerts are working','<p>You will get an email like this for each new booking, payment screenshot and online deposit.</p>','You will get an email like this for each new booking, payment screenshot and online deposit.')
       return json({to})

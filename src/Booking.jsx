@@ -65,7 +65,7 @@ function Steps({preview}){
     const path=`${hold}-${Date.now()}`
     let {error}=await db.storage.from('proofs').upload(path,file)
     if(!error)({error}=await db.rpc('attach_proof',{p_id:hold,p_path:path}))
-    setBusy(false);if(!error){keepHold();clearPics()}setNote(error?error.message:'Screenshot received. She will confirm your booking.')
+    setBusy(false);if(!error){keepHold();clearPics()}setNote(error?(/row-level security/.test(error.message)?'This hold has expired or already has several screenshots. Please book again, or send it on WhatsApp.':error.message):'Screenshot received. She will confirm your booking.')
   }
   const when=time!==null&&`${fmt(date)}, ${at(time)}`
   const go=n=>{setStep(n);scrollTo(0,0)}
